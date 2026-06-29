@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AbyssChat</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg-primary:#0d0d0d;--bg-secondary:#171717;--bg-tertiary:#2f2f2f;
+  --bg-input:#2f2f2f;--bg-hover:#212121;
+  --text-primary:#ececec;--text-secondary:#b4b4b4;--text-muted:#8e8e8e;
+  --accent:#f97316;--accent-hover:#ea580c;
+  --accent-green:#10a37f;--accent-green-hover:#1a7f64;
+  --border:#2f2f2f;--border-light:#424242;
+  --scrollbar-thumb:#424242;--scrollbar-track:transparent;
+  --sidebar-width:260px;
+  --code-bg:#1a1a2e;
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--bg-primary);color:var(--text-primary);overflow:hidden}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--scrollbar-track)}
+::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:3px}
+button{cursor:pointer;font-family:inherit}
+input,textarea,select{font-family:inherit}
+
+#app{display:flex;height:100vh;width:100vw}
+#sidebar{width:var(--sidebar-width);background:var(--bg-secondary);display:flex;flex-direction:column;transition:width .2s ease;position:relative;z-index:10;flex-shrink:0;overflow:visible}
+#sidebar.collapsed{width:56px}
+#sidebar.collapsed .sidebar-header .expand-area{display:flex}
+#sidebar.collapsed .sidebar-header .toggle-btn,
+#sidebar.collapsed .new-chat-btn span,
+#sidebar.collapsed #chat-list,
+#sidebar.collapsed .sidebar-footer span,
+#sidebar.collapsed .sidebar-footer-btn span{display:none}
+#sidebar.collapsed .sidebar-header{justify-content:center;padding:8px 0}
+#sidebar.collapsed .new-chat-btn{justify-content:center;padding:10px!important;width:auto!important;margin:4px 8px}
+#sidebar.collapsed .sidebar-footer-btn{justify-content:center;padding:10px}
+#sidebar.collapsed .sidebar-footer-btn svg{margin:0}
+#sidebar.collapsed .sidebar-footer{padding:8px 0;border-top:none}
+#sidebar.collapsed .recent-wrap{display:flex;align-items:center;justify-content:center;padding:8px 0}
+#sidebar.collapsed .sidebar-icon-btn{display:flex;margin:0 auto}
+
+/* Logo / expand area */
+.sidebar-header{padding:8px;display:flex;align-items:center;gap:4px}
+.sidebar-header .logo-btn{background:none;border:none;color:var(--text-primary);padding:8px;border-radius:8px;display:flex;align-items:center;justify-content:center;width:36px;height:36px}
+.sidebar-header .logo-btn:hover{background:var(--bg-tertiary)}
+.sidebar-header .toggle-btn{background:none;border:none;color:var(--text-primary);padding:8px;border-radius:8px;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin-left:auto}
+.sidebar-header .toggle-btn:hover{background:var(--bg-tertiary)}
+.sidebar-header .expand-area{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;cursor:pointer;transition:background .15s;color:var(--text-primary)}
+.sidebar-header .expand-area:hover{background:var(--bg-tertiary)}
+.sidebar-header .expand-icon{display:none}
+.sidebar-header .logo-icon{display:block;font-size:20px}
+.sidebar-header .expand-area:hover .expand-icon{display:block}
+.sidebar-header .expand-area:hover .logo-icon{display:none}
+#sidebar:not(.collapsed) .sidebar-header .expand-area:hover{background:none}
+#sidebar:not(.collapsed) .sidebar-header .expand-area:hover .logo-icon{display:block}
+#sidebar:not(.collapsed) .sidebar-header .expand-area:hover .expand-icon{display:none}
+
+/* New chat button */
+.new-chat-btn{background:var(--bg-tertiary)!important;border:1px solid var(--border-light)!important;width:calc(100% - 16px);margin:0 8px 4px;padding:10px 12px!important;border-radius:10px!important;font-size:14px;display:flex;align-items:center;gap:8px;justify-content:flex-start;color:var(--text-primary)}
+.new-chat-btn:hover{background:var(--border-light)!important}
+
+/* Chat list */
+#chat-list{flex:1;overflow-y:auto;padding:4px 8px}
+.chat-item{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:8px;cursor:pointer;transition:background .1s;color:var(--text-secondary);font-size:14px;margin-bottom:2px}
+.chat-item:hover{background:var(--bg-tertiary);color:var(--text-primary)}
+.chat-item.active{background:var(--bg-tertiary);color:var(--text-primary)}
+.chat-item-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.chat-item-actions{display:flex;gap:2px;opacity:0;transition:opacity .15s;flex-shrink:0;margin-left:4px}
+.chat-item:hover .chat-item-actions{opacity:1}
+.chat-item-actions button{background:none;border:none;color:var(--text-muted);padding:4px;border-radius:4px;display:flex;align-items:center;justify-content:center}
+.chat-item-actions button:hover{color:var(--text-primary);background:var(--bg-tertiary)}
+
+/* Recent chats icon (collapsed) */
+.recent-wrap{position:relative}
+.sidebar-icon-btn{background:none;border:none;color:var(--text-muted);padding:10px;border-radius:8px;display:none;align-items:center;justify-content:center;cursor:pointer;transition:all .15s}
+.sidebar-icon-btn:hover{background:var(--bg-tertiary);color:var(--text-primary)}
+#sidebar.collapsed .sidebar-icon-btn{display:flex}
+
+/* Recent popup */
+.recent-popup{position:absolute;left:calc(100% + 8px);top:0;background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;padding:8px;width:260px;max-height:400px;overflow-y:auto;z-index:30;box-shadow:0 8px 32px rgba(0,0,0,.5);display:none}
+.recent-popup.show{display:block}
+.recent-popup-title{font-size:12px;color:var(--text-muted);padding:4px 8px 8px;font-weight:600}
+.recent-popup-item{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .1s}
+.recent-popup-item:hover{background:var(--bg-tertiary);color:var(--text-primary)}
+
+/* Sidebar footer */
+.sidebar-footer{padding:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:2px;margin-top:auto}
+.sidebar-footer-btn{background:none;border:none;color:var(--text-secondary);padding:8px 10px;border-radius:8px;font-size:13px;text-align:left;display:flex;align-items:center;gap:10px;width:100%}
+.sidebar-footer-btn:hover{background:var(--bg-tertiary);color:var(--text-primary)}
+#main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+#main.welcome-mode #topbar{flex-shrink:0}
+#main.welcome-mode #chat-container{flex:1;display:flex;align-items:center;justify-content:center}
+#main.welcome-mode #input-area{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:none;padding:0}
+#main.welcome-mode #input-footer{position:absolute;bottom:20px;left:0;right:0;text-align:center}
+#input-area{position:absolute;bottom:0;left:0;right:0;padding:0 0 20px;background:linear-gradient(transparent,var(--bg-primary) 24%)}
+#input-footer{margin-top:auto;padding:10px 0;text-align:center;position:relative;z-index:1}
+#input-footer span{font-size:11px;color:var(--text-muted)}
+
+#topbar{display:flex;align-items:center;padding:8px 16px;min-height:48px;gap:8px}
+#btn-temp-chat{margin-left:auto}
+#menu-toggle{background:none;border:none;color:var(--text-primary);font-size:18px;padding:6px;border-radius:6px;display:none}
+#menu-toggle:hover{background:var(--bg-tertiary)}
+#menu-toggle.hidden{display:none}
+#topbar-model{font-size:13px;color:var(--text-secondary);padding:5px 12px;border:1px solid var(--border-light);border-radius:20px;background:none;cursor:pointer;display:flex;align-items:center;gap:4px}
+#topbar-model:hover{border-color:var(--text-muted);background:var(--bg-tertiary)}
+#topbar-model::after{content:'▾';font-size:10px;opacity:.6}
+.topbar-btn{background:none;border:1px solid var(--border-light);color:var(--text-muted);padding:6px;border-radius:8px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.topbar-btn:hover{border-color:var(--text-muted);color:var(--text-primary);background:var(--bg-tertiary)}
+.topbar-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(249,115,22,.08)}
+
+#chat-container{flex:1;overflow-y:auto;display:flex;flex-direction:column;scroll-behavior:smooth}
+#welcome-title{font-size:28px;font-weight:600;color:var(--text-primary);margin:0 0 8px;text-align:center;display:none}
+#main.welcome-mode #welcome-title{display:block}
+
+.quick-prompts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:600px}
+.quick-prompt{background:var(--bg-tertiary);border:1px solid var(--border-light);color:var(--text-secondary);padding:10px 18px;border-radius:24px;font-size:14px;transition:all .15s;display:flex;align-items:center;gap:6px}
+.quick-prompt:hover{border-color:var(--text-muted);color:var(--text-primary);background:var(--border)}
+
+#messages{padding:0;max-width:860px;width:100%;margin:0 auto;display:none}
+#messages.active{display:block;padding-bottom:200px}
+.message{padding:12px 0;display:flex;gap:16px;width:100%}
+.message-text{margin:0}
+.message-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;margin-top:2px}
+.message-avatar.user{background:var(--accent-green);color:white}
+.message-avatar.assistant{background:var(--bg-tertiary);color:var(--text-primary)}
+.message-content{flex:1;min-width:0;line-height:1.75;font-size:16px;color:var(--text-primary)}
+.message-content p{margin-bottom:14px}
+.message-content p:last-child{margin-bottom:0}
+.message-content pre{background:var(--code-bg);border-radius:10px;padding:16px;overflow-x:auto;margin:14px 0;font-size:13px;line-height:1.5}
+.message-content code{font-family:'SF Mono','Fira Code',Consolas,monospace;font-size:13.5px}
+.message-content p code{background:var(--bg-tertiary);padding:2px 6px;border-radius:5px;font-size:13.5px}
+.message-content ul,.message-content ol{margin:10px 0;padding-left:24px}
+.message-content li{margin-bottom:4px}
+.message-content blockquote{border-left:3px solid var(--accent-green);padding-left:16px;color:var(--text-secondary);margin:14px 0}
+.message-content table{border-collapse:collapse;margin:14px 0;width:100%}
+.message-content th,.message-content td{border:1px solid var(--border);padding:8px 12px;text-align:left}
+.message-content th{background:var(--bg-tertiary)}
+.message-content h1,.message-content h2,.message-content h3{margin:18px 0 10px;font-weight:600}
+.message-content h1{font-size:22px}
+.message-content h2{font-size:19px}
+.message-content h3{font-size:17px}
+.message-content a{color:var(--accent-green);text-decoration:none}
+.message-content a:hover{text-decoration:underline}
+.message-content del{color:var(--text-muted)}
+.message-content h4,.message-content h5,.message-content h6{margin:14px 0 8px;font-weight:600}
+.message-content h4{font-size:15px}
+.message-content h5{font-size:14px}
+.message-content h6{font-size:13px;color:var(--text-muted)}
+.task-item{display:flex;align-items:center;gap:6px;margin:4px 0;list-style:none}
+.task-item input[type="checkbox"]{accent-color:var(--accent);width:15px;height:15px;flex-shrink:0}
+.math-display{display:block;text-align:center;margin:16px 0;overflow-x:auto}
+.math-inline{margin:0 2px}
+.code-header{display:flex;justify-content:space-between;align-items:center;background:#16162a;padding:8px 16px;border-radius:10px 10px 0 0;font-size:12px;color:var(--text-muted)}
+.code-header button{background:none;border:none;color:var(--text-muted);font-size:12px;padding:2px 8px;border-radius:4px}
+.code-header button:hover{color:var(--text-primary);background:rgba(255,255,255,.1)}
+.message-actions{display:flex;gap:4px;margin-top:8px;opacity:0;transition:opacity .15s}
+.message:hover .message-actions{opacity:1}
+.message-actions button{background:none;border:none;color:var(--text-muted);padding:4px 8px;border-radius:4px;font-size:12px}
+.message-actions button:hover{color:var(--text-primary);background:var(--bg-tertiary)}
+
+/* Inline edit */
+.inline-edit{margin-top:8px}
+.inline-edit-input{width:100%;background:var(--bg-tertiary);border:1px solid var(--border-light);border-radius:8px;color:var(--text-primary);padding:10px 12px;font-size:14px;line-height:1.5;resize:vertical;min-height:60px;outline:none;font-family:inherit}
+.inline-edit-input:focus{border-color:var(--accent-green)}
+.inline-edit-actions{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}
+
+#input-wrapper{max-width:860px;margin:0 auto;padding:0 16px}
+#main.welcome-mode #input-wrapper{max-width:960px;width:100%}
+#input-box{background:var(--bg-input);border:1px solid var(--border-light);border-radius:24px;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;transition:border-color .15s}
+#input-box:focus-within{border-color:#565656}
+#input-content{flex:1;display:flex;flex-direction:column;min-width:0}
+#chat-input{background:none;border:none;color:var(--text-primary);font-size:16px;line-height:1.5;resize:none;max-height:200px;min-height:24px;padding:4px 0;outline:none;width:100%}
+#chat-input::placeholder{color:var(--text-muted)}
+#send-btn{background:var(--accent);border:none;color:white;padding:8px;border-radius:50%;transition:all .15s;width:36px;height:36px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+#send-btn:hover:not(:disabled){background:var(--accent-hover)}
+#send-btn:disabled{opacity:.3;cursor:not-allowed}
+#stop-btn{background:none;border:none;color:#ef4444;padding:8px;border-radius:50%;display:none;width:36px;height:36px;align-items:center;justify-content:center;flex-shrink:0}
+.input-actions{display:flex;align-items:center;gap:2px;flex-shrink:0}
+.input-action-btn{background:none;border:none;color:var(--text-muted);padding:6px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.input-action-btn:hover{color:var(--text-primary);background:var(--bg-tertiary)}
+#topbar-model{font-size:13px;color:var(--text-secondary);padding:4px 10px;border:1px solid var(--border-light);border-radius:16px;background:none;cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap;width:145px}
+#model-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+
+/* Image preview */
+#image-preview{display:flex;gap:8px;padding:4px 0 0;flex-wrap:wrap}
+#image-preview .img-thumb{position:relative;width:80px;height:80px;border-radius:12px;overflow:hidden;border:1px solid var(--border-light);flex-shrink:0}
+#image-preview .img-thumb img{width:100%;height:100%;object-fit:cover}
+#image-preview .img-remove{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.65);border:none;color:white;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .15s}
+#image-preview .img-thumb:hover .img-remove{opacity:1}
+#image-preview .img-remove:hover{background:rgba(239,68,68,.9)}
+.message-content img{max-width:320px;max-height:320px;border-radius:8px;margin:8px 0;cursor:pointer}
+.message-content img:hover{opacity:.9}
+
+/* File chips */
+.file-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.file-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--bg-tertiary);border:1px solid var(--border-light);border-radius:8px;cursor:pointer;font-size:12px;color:var(--text-secondary);transition:all .15s;max-width:240px}
+.file-chip:hover{border-color:var(--text-muted);color:var(--text-primary);background:var(--border)}
+.file-chip svg{flex-shrink:0}
+.file-chip-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-chip-size{color:var(--text-muted);flex-shrink:0}
+
+/* File preview modal */
+.file-preview-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s}
+.file-preview-overlay.show{opacity:1;pointer-events:auto}
+.file-preview-box{background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;width:90%;max-width:860px;height:85vh;display:flex;flex-direction:column;overflow:hidden}
+.file-preview-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
+.file-preview-header h4{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-preview-header button{background:none;border:none;color:var(--text-muted);padding:4px;border-radius:6px;display:flex;align-items:center}
+.file-preview-header button:hover{color:var(--text-primary);background:var(--bg-tertiary)}
+.file-preview-body{flex:1;overflow:auto;padding:16px 20px}
+.file-preview-body pre{margin:0;font-family:'SF Mono','Fira Code',Consolas,monospace;font-size:13px;line-height:1.6;color:var(--text-primary);white-space:pre-wrap;word-break:break-all}
+#storage-badge{font-size:12px;color:var(--text-muted);padding:4px 10px;border:1px solid var(--border-light);border-radius:20px;cursor:default;display:flex;align-items:center;gap:5px}
+#storage-badge:hover{border-color:var(--text-muted);background:var(--bg-tertiary)}
+#storage-badge.cache{color:var(--accent);border-color:rgba(249,115,22,.3)}
+#storage-badge.cache:hover{border-color:var(--accent);background:rgba(249,115,22,.06)}
+#storage-badge.workspace{color:var(--accent-green);border-color:rgba(16,163,127,.3)}
+#storage-badge.workspace:hover{border-color:var(--accent-green);background:rgba(16,163,127,.06)}
+#storage-badge.server{color:#60a5fa;border-color:rgba(96,165,250,.3)}
+#storage-badge.server:hover{border-color:#60a5fa;background:rgba(96,165,250,.06)}
+#storage-badge .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+#storage-badge.privacy .dot{background:var(--text-muted)}
+#storage-badge.cache .dot{background:var(--accent)}
+#storage-badge.workspace .dot{background:var(--accent-green)}
+#storage-badge.server .dot{background:#60a5fa}
+
+.typing-cursor{display:inline-block;width:8px;height:18px;background:var(--text-primary);animation:blink .8s step-end infinite;vertical-align:text-bottom;margin-left:2px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s}
+.modal-overlay.show{opacity:1;pointer-events:auto}
+.modal{background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:16px;padding:0;width:90%;max-width:560px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden}
+.modal-header{padding:20px 24px 0;display:flex;align-items:center;justify-content:space-between}
+.modal-header h3{font-size:18px;font-weight:600}
+.modal-close{background:none;border:none;color:var(--text-muted);padding:4px;border-radius:6px;display:flex;align-items:center;justify-content:center}
+.modal-close:hover{color:var(--text-primary);background:var(--bg-tertiary)}
+.modal-body{padding:20px 24px;overflow-y:auto;overflow-x:hidden;flex:1}
+.modal-body label{display:block;font-size:13px;color:var(--text-secondary);margin-bottom:6px;margin-top:16px}
+.modal-body label:first-child{margin-top:0}
+.modal-body input,.modal-body textarea,.modal-body select{width:100%;background:var(--bg-tertiary);border:1px solid var(--border-light);border-radius:10px;color:var(--text-primary);padding:10px 14px;font-size:14px;outline:none;transition:border-color .15s}
+.modal-body input:focus,.modal-body textarea:focus{border-color:var(--accent-green)}
+.modal-body textarea{resize:vertical;min-height:80px}
+.modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+
+/* Tabs */
+.settings-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:4px}
+.settings-tab{background:none;border:none;color:var(--text-muted);padding:10px 16px;font-size:13px;border-bottom:2px solid transparent;transition:all .15s}
+.settings-tab:hover{color:var(--text-secondary)}
+.settings-tab.active{color:var(--text-primary);border-bottom-color:var(--accent-green)}
+.tab-panel{display:none}
+.tab-panel.active{display:block;overflow:hidden}
+
+/* Storage mode */
+.storage-mode{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.storage-option{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--border-light);border-radius:10px;cursor:pointer;transition:all .15s}
+.storage-option:hover{border-color:var(--text-muted)}
+.storage-option.selected{border-color:var(--accent-green);background:rgba(16,163,127,.08)}
+.storage-option input[type="radio"]{margin-top:3px;accent-color:var(--accent-green);flex-shrink:0;width:16px;height:16px}
+.storage-option-info{flex:1;min-width:0}
+.storage-option-title{font-size:14px;color:var(--text-primary);font-weight:500}
+.storage-option-desc{font-size:12px;color:var(--text-muted);margin-top:4px;line-height:1.5}
+.storage-actions{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+
+/* API format buttons */
+.api-format-btn{background:var(--bg-tertiary);color:var(--text-secondary);border:1px solid var(--border-light)}
+.api-format-btn:hover{border-color:var(--text-muted);color:var(--text-primary)}
+.api-format-btn.active{background:var(--accent-green);color:white;border-color:var(--accent-green)}
+
+.model-list-item{padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--text-secondary);transition:background .1s}
+.model-list-item:hover{background:var(--bg-tertiary);color:var(--text-primary)}
+.model-list-item.active{color:var(--accent-green);background:var(--bg-tertiary)}
+#cfg-model-list{border:1px solid var(--border-light);border-radius:10px;padding:4px}
+
+/* Toast */
+#toast-container{position:fixed;top:16px;right:16px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;padding:12px 18px;font-size:13px;color:var(--text-primary);animation:slideIn .2s ease;max-width:360px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.toast.success{border-color:var(--accent-green)}
+.toast.error{border-color:#ef4444}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+.model-dropdown{position:absolute;bottom:100%;right:0;background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;padding:6px;z-index:50;min-width:220px;max-height:320px;overflow-y:auto;display:none;margin-bottom:8px;box-shadow:0 -8px 32px rgba(0,0,0,.5)}
+.model-dropdown.show{display:block}
+#main.welcome-mode .model-dropdown{bottom:auto;top:100%;margin-bottom:0;margin-top:8px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.model-option{padding:8px 14px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--text-secondary)}
+.model-option:hover{background:var(--bg-tertiary);color:var(--text-primary)}
+.model-option.active{color:var(--accent-green)}
+
+.btn{padding:8px 20px;border-radius:10px;font-size:14px;border:none;font-weight:500}
+.btn-primary{background:var(--accent-green);color:white}
+.btn-primary:hover{background:var(--accent-green-hover)}
+.btn-secondary{background:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border-light)}
+.btn-secondary:hover{background:var(--border)}
+.btn-danger{background:#ef4444;color:white}
+.btn-danger:hover{background:#dc2626}
+.btn-sm{padding:5px 14px;font-size:12px}
+
+@media(max-width:768px){
+  #sidebar{position:absolute;height:100%;z-index:20}
+  #sidebar:not(.collapsed){box-shadow:4px 0 24px rgba(0,0,0,.6)}
+}
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <div class="expand-area" id="sidebar-expand" title="展开侧栏">
+        <span class="logo-icon" style="font-size:20px;line-height:1">🌀</span>
+        <svg class="expand-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+      </div>
+      <button class="toggle-btn" id="sidebar-close" title="收起侧栏">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+      </button>
+    </div>
+    <button class="new-chat-btn" id="new-chat-btn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span>新聊天</span>
+    </button>
+    <div class="recent-wrap">
+      <button class="sidebar-icon-btn" id="btn-recent-collapsed" title="最近聊天">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </button>
+      <div class="recent-popup" id="recent-popup"></div>
+    </div>
+    <div id="chat-list"></div>
+    <div class="sidebar-footer">
+      <button class="sidebar-footer-btn" id="btn-settings" title="设置">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>设置</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="topbar">
+      <button id="menu-toggle">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+      </button>
+      <span id="storage-badge" class="privacy"><span class="dot"></span>隐私模式</span>
+      <button id="btn-temp-chat" class="topbar-btn" title="临时聊天">
+        <svg class="icon-temp" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <svg class="icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div id="chat-container">
+      <div id="messages"></div>
+    </div>
+    <div id="input-area">
+      <div id="input-wrapper">
+        <div id="temp-chat-hint" style="display:none;background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.3);border-radius:12px;padding:12px 20px;margin-bottom:12px;font-size:14px;color:var(--accent);max-width:480px;text-align:center">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:4px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          临时聊天模式 — 对话不会被保存，关闭页面后消失
+        </div>
+        <h2 id="welcome-title">有什么可以帮忙的？</h2>
+        <div id="input-box">
+          <button class="input-action-btn" title="上传图片" id="btn-attach">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <div id="input-content">
+            <textarea id="chat-input" rows="1" placeholder="有问题，尽管问"></textarea>
+            <div id="image-preview" style="display:none"></div>
+            <input type="file" id="file-input" accept="image/*,.txt,.md,.json,.csv,.js,.ts,.py,.java,.c,.cpp,.h,.go,.rs,.rb,.php,.html,.css,.yaml,.yml,.xml,.sql,.sh,.log" multiple style="display:none">
+          </div>
+          <div class="input-actions">
+            <div id="model-selector" style="position:relative">
+              <button id="topbar-model">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span id="model-name">选择模型</span>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div id="model-dropdown" class="model-dropdown"></div>
+            </div>
+            <button id="send-btn" title="发送 (Enter)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+            </button>
+            <button id="stop-btn" title="停止生成">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="input-footer"><span>AbyssChat · 本地优先 · 数据不离开你的设备</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div id="settings-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>设置</h3>
+      <button class="modal-close" id="settings-close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="settings-tabs">
+      <button class="settings-tab active" data-tab="api">API 配置</button>
+      <button class="settings-tab" data-tab="storage">数据存储</button>
+    </div>
+    <div class="modal-body">
+      <!-- API Tab -->
+      <div class="tab-panel active" id="tab-api">
+        <label>API 格式</label>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button class="btn btn-sm api-format-btn active" data-format="ollama">Ollama</button>
+          <button class="btn btn-sm api-format-btn" data-format="openai">OpenAI</button>
+        </div>
+        <label id="cfg-endpoint-label">Ollama 端点</label>
+        <input id="cfg-endpoint" placeholder="http://127.0.0.1:11434/api/chat">
+        <label id="cfg-apikey-label" style="display:none">API Key</label>
+        <input id="cfg-apikey" type="password" placeholder="sk-..." style="display:none">
+        <label>默认模型</label>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <input id="cfg-model" placeholder="输入或加载模型" style="flex:1">
+          <button class="btn btn-secondary btn-sm" id="cfg-load-models" style="white-space:nowrap">加载模型</button>
+        </div>
+        <div id="cfg-model-list" style="max-height:120px;overflow-y:auto;margin-top:6px;display:none"></div>
+        <label>系统提示词</label>
+        <textarea id="cfg-system" placeholder="你是一个有帮助的 AI 助手。"></textarea>
+        <label>温度 (0-2)</label>
+        <input id="cfg-temperature" type="number" min="0" max="2" step="0.1" value="0.7">
+        <label>最大 Tokens</label>
+        <input id="cfg-maxtokens" type="number" min="1" max="262144" value="8192">
+      </div>
+      <!-- Storage Tab -->
+      <div class="tab-panel" id="tab-storage">
+        <label>数据存储模式</label>
+        <div class="storage-mode">
+          <div class="storage-option selected" data-mode="privacy">
+            <input type="radio" name="storage" value="privacy" checked>
+            <div class="storage-option-info">
+              <div class="storage-option-title">隐私模式</div>
+               <div class="storage-option-desc">不保存任何数据到浏览器，关闭页面后所有内容消失。</div>
+            </div>
+          </div>
+          <div class="storage-option" data-mode="cache">
+            <input type="radio" name="storage" value="cache">
+            <div class="storage-option-info">
+              <div class="storage-option-title">浏览器缓存模式</div>
+              <div class="storage-option-desc">保存配置和聊天记录到浏览器本地存储。关闭页面后数据保留，可随时清空。</div>
+            </div>
+          </div>
+          <div class="storage-option" data-mode="workspace">
+            <input type="radio" name="storage" value="workspace">
+            <div class="storage-option-info">
+              <div class="storage-option-title">工作空间模式</div>
+              <div class="storage-option-desc">绑定本地文件夹，所有数据实时同步到磁盘。支持跨设备使用。</div>
+            </div>
+          </div>
+          <div class="storage-option" data-mode="server">
+            <input type="radio" name="storage" value="server">
+            <div class="storage-option-info">
+              <div class="storage-option-title">服务器模式</div>
+              <div class="storage-option-desc">储存到远程服务器，支持跨设备同步。</div>
+            </div>
+          </div>
+        </div>
+        <div id="server-config" style="display:none;margin-top:12px">
+          <label>服务器地址</label>
+          <input id="cfg-server-url" placeholder="自动检测中..." style="font-family:monospace;font-size:13px">
+          <label>访问令牌</label>
+          <input id="cfg-server-token" type="password" placeholder="Bearer Token，留空则不鉴权">
+          <button class="btn btn-secondary btn-sm" id="btn-detect-url" style="margin-top:8px">重新检测地址</button>
+        </div>
+        <div class="storage-actions" id="storage-actions"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="settings-cancel">取消</button>
+      <button class="btn btn-primary" id="settings-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+(function() {
+'use strict';
+
+const state = {
+  config: { apiFormat: 'ollama', endpoint: 'http://127.0.0.1:11434/api/chat', apiKey: '', model: '', systemPrompt: '', temperature: 0.7, maxTokens: 8192, ollamaEndpoint: '', openaiEndpoint: '' },
+  storageMode: 'privacy',
+  sessions: [],
+  currentSessionId: null,
+  messages: {},
+  streaming: false,
+  abortController: null,
+  dirHandle: null,
+  loadedModels: [],
+  modelsLoading: false,
+  pendingImages: [],
+  pendingFiles: [],
+  tempChat: false,
+  serverURL: '',
+  serverToken: '',
+  serverManualURL: false,
+};
+
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+const sidebar = $('#sidebar');
+const chatList = $('#chat-list');
+const messagesEl = $('#messages');
+
+const chatInput = $('#chat-input');
+const sendBtn = $('#send-btn');
+const stopBtn = $('#stop-btn');
+const inputBox = $('#input-box');
+const topbarModel = $('#topbar-model');
+const modelDropdown = $('#model-dropdown');
+
+// ==================== IO Layer ====================
+const MemIO = {
+  _store: {},
+  get(k) { try { return JSON.parse(localStorage.getItem('abyss_' + k)) || this._store[k] || null; } catch { return this._store[k] || null; } },
+  set(k, v) { this._store[k] = v; try { localStorage.setItem('abyss_' + k, JSON.stringify(v)); } catch {} },
+  remove(k) { delete this._store[k]; try { localStorage.removeItem('abyss_' + k); } catch {} },
+};
+
+const FSIO = {
+  dirHandle: null,
+  async init() {
+    try {
+      const stored = MemIO.get('dirHandle');
+      if (stored && stored.kind === 'directory') {
+        const perm = await stored.requestPermission({ mode: 'readwrite' });
+        if (perm === 'granted') { this.dirHandle = stored; state.dirHandle = stored; return true; }
+      }
+    } catch {}
+    return false;
+  },
+  async writeFile(subPath, data) {
+    if (!this.dirHandle) return;
+    const parts = subPath.split('/');
+    let dir = this.dirHandle;
+    for (let i = 0; i < parts.length - 1; i++) dir = await dir.getDirectoryHandle(parts[i], { create: true });
+    const file = await dir.getFileHandle(parts[parts.length - 1], { create: true });
+    const writable = await file.createWritable();
+    await writable.write(typeof data === 'string' ? data : JSON.stringify(data, null, 2));
+    await writable.close();
+  },
+  async readFile(subPath) {
+    if (!this.dirHandle) return null;
+    try {
+      const parts = subPath.split('/');
+      let dir = this.dirHandle;
+      for (let i = 0; i < parts.length - 1; i++) dir = await dir.getDirectoryHandle(parts[i]);
+      const file = await dir.getFileHandle(parts[parts.length - 1]);
+      return await (await file.getFile()).text();
+    } catch { return null; }
+  },
+  async readJSON(subPath) {
+    const txt = await this.readFile(subPath);
+    if (!txt) return null;
+    try { return JSON.parse(txt); } catch { return null; }
+  },
+  async loadSessions() { return (await this.readJSON('index_manifest.json'))?.sessions || []; },
+  async saveSessions(sessions) { let m = await this.readJSON('index_manifest.json') || {}; m.sessions = sessions; await this.writeFile('index_manifest.json', m); },
+  async loadConfig() { return (await this.readJSON('config.json')) || {}; },
+  async saveConfig(cfg) { await this.writeFile('config.json', cfg); },
+  async loadMessages(sid) { return (await this.readJSON('history/chat_' + sid + '.json')) || []; },
+  async saveMessages(sid, msgs) { await this.writeFile('history/chat_' + sid + '.json', msgs); },
+};
+
+function detectAPIBase() {
+  const path = window.location.pathname;
+  const dir = path.substring(0, path.lastIndexOf('/'));
+  return window.location.origin + dir + '/api/v1';
+}
+
+const ServerIO = {
+  get baseURL() { return state.serverURL || detectAPIBase(); },
+  get token() { return state.serverToken; },
+  async _fetch(method, path, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (this.token) headers['Authorization'] = 'Bearer ' + this.token;
+    const url = this.baseURL.replace(/\/+$/, '') + path;
+    const resp = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    if (!resp.ok) throw new Error('服务器错误 ' + resp.status + (resp.status === 401 ? ' (Token 无效)' : ''));
+    return resp.json();
+  },
+  async loadConfig() { try { return await this._fetch('GET', '/config'); } catch { return {}; } },
+  async saveConfig(cfg) { await this._fetch('PUT', '/config', cfg); },
+  async loadSessions() { try { return (await this._fetch('GET', '/sessions'))?.sessions || []; } catch { return []; } },
+  async saveSessions(sessions) { await this._fetch('PUT', '/sessions', { sessions }); },
+  async loadMessages(sid) { try { return (await this._fetch('GET', '/sessions/' + sid + '/messages'))?.messages || []; } catch { return []; } },
+  async saveMessages(sid, msgs) { await this._fetch('PUT', '/sessions/' + sid + '/messages', { messages: msgs }); },
+  async deleteSession(sid) { await this._fetch('DELETE', '/sessions/' + sid); },
+};
+
+const IO = {
+  get mode() { return state.storageMode; },
+  async loadSessions() {
+    if (this.mode === 'server') return ServerIO.loadSessions();
+    if (this.mode === 'workspace') return FSIO.loadSessions();
+    if (this.mode === 'cache') return MemIO.get('sessions') || [];
+    return [];
+  },
+  async saveSessions(sessions) {
+    if (this.mode === 'server') return ServerIO.saveSessions(sessions);
+    if (this.mode === 'workspace') return FSIO.saveSessions(sessions);
+    if (this.mode === 'cache') MemIO.set('sessions', sessions);
+  },
+  async loadConfig() {
+    if (this.mode === 'server') return ServerIO.loadConfig();
+    if (this.mode === 'workspace') return FSIO.loadConfig();
+    return {};
+  },
+  async saveConfig(cfg) {
+    if (this.mode === 'server') return ServerIO.saveConfig(cfg);
+    if (this.mode === 'workspace') return FSIO.saveConfig(cfg);
+  },
+  async loadMessages(sid) {
+    if (this.mode === 'server') return ServerIO.loadMessages(sid);
+    if (this.mode === 'workspace') return FSIO.loadMessages(sid);
+    if (this.mode === 'cache') return (MemIO.get('msg_' + sid)) || [];
+    return [];
+  },
+  async saveMessages(sid, msgs) {
+    if (this.mode === 'server') return ServerIO.saveMessages(sid, msgs);
+    if (this.mode === 'workspace') return FSIO.saveMessages(sid, msgs);
+    if (this.mode === 'cache') MemIO.set('msg_' + sid, msgs);
+  },
+  async deleteSession(sid) {
+    if (this.mode === 'server') return ServerIO.deleteSession(sid);
+  },
+  async clearAllMessages() {
+    if (this.mode === 'workspace' || this.mode === 'server') return;
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('abyss_msg_')) keys.push(k);
+    }
+    keys.forEach(k => MemIO.remove(k.replace('abyss_', '')));
+    state.messages = {};
+    state.sessions = [];
+    MemIO.set('sessions', []);
+  }
+};
+
+// ==================== Utils ====================
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  $('#toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+function renderMarkdown(text) {
+  // Extract LaTeX before marked processes the text
+  const displayMath = [];
+  let safeText = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, math) => {
+    const id = 'MATHD' + displayMath.length;
+    displayMath.push(math);
+    return id;
+  });
+
+  const inlineMath = [];
+  safeText = safeText.replace(/\$([^\$\n]+?)\$/g, (_, math) => {
+    const id = 'MATHI' + inlineMath.length;
+    inlineMath.push(math);
+    return id;
+  });
+
+  // Configure marked
+  const renderer = new marked.Renderer();
+  renderer.code = function(code, lang) {
+    const id = 'code-' + uid();
+    const codeText = typeof code === 'object' ? code.text : code;
+    const codeLang = typeof code === 'object' ? code.lang : lang;
+    return `<div class="code-header"><span>${codeLang || 'code'}</span><button onclick="copyCode('${id}')">复制</button></div><pre id="${id}"><code>${escapeHtml(codeText.trim())}</code></pre>`;
+  };
+
+  let html = marked.parse(safeText, { renderer, breaks: true });
+
+  // Escape dangerous HTML tags
+  html = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, (m) => escapeHtml(m));
+  html = html.replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, (m) => escapeHtml(m));
+  html = html.replace(/ on\w+="[^"]*"/gi, '');
+
+  // Restore LaTeX placeholders to actual IDs for KaTeX rendering
+  displayMath.forEach((math, i) => {
+    html = html.replace('MATHD' + i, `<span id="math-d-${i}" class="math-display"></span>`);
+  });
+  inlineMath.forEach((math, i) => {
+    html = html.replace('MATHI' + i, `<span id="math-i-${i}" class="math-inline"></span>`);
+  });
+
+  // Render KaTeX after DOM update
+  requestAnimationFrame(() => {
+    displayMath.forEach((math, i) => {
+      const el = document.getElementById('math-d-' + i);
+      if (el && window.katex) { try { katex.render(math, el, { displayMode: true, throwOnError: false }); } catch {} }
+    });
+    inlineMath.forEach((math, i) => {
+      const el = document.getElementById('math-i-' + i);
+      if (el && window.katex) { try { katex.render(math, el, { displayMode: false, throwOnError: false }); } catch {} }
+    });
+  });
+
+  return html;
+}
+window.copyCode = function(id) {
+  const el = document.getElementById(id);
+  if (el) { navigator.clipboard.writeText(el.textContent); toast('已复制到剪贴板', 'success'); }
+};
+
+// ==================== Session Management ====================
+function createSession(title) {
+  const id = uid();
+  const session = { id, title: title || '新对话', createdAt: Date.now(), updatedAt: Date.now() };
+  state.sessions.unshift(session);
+  state.messages[id] = [];
+  IO.saveSessions(state.sessions);
+  return session;
+}
+function switchSession(id) {
+  state.currentSessionId = id;
+  const session = state.sessions.find(s => s.id === id);
+  if (session) { renderChatList(); loadAndRenderMessages(id); }
+}
+function deleteSession(id) {
+  state.sessions = state.sessions.filter(s => s.id !== id);
+  delete state.messages[id];
+  IO.saveSessions(state.sessions);
+  IO.deleteSession(id);
+  if (state.currentSessionId === id) { if (state.sessions.length > 0) switchSession(state.sessions[0].id); else showWelcome(); }
+  renderChatList();
+}
+function renameSession(id, newTitle) {
+  const session = state.sessions.find(s => s.id === id);
+  if (session) { session.title = newTitle; IO.saveSessions(state.sessions); renderChatList(); }
+}
+
+// ==================== Rendering ====================
+function showWelcome() {
+  state.currentSessionId = null;
+  messagesEl.className = '';
+  messagesEl.innerHTML = '';
+  $('#main').classList.add('welcome-mode');
+  renderChatList();
+}
+function showMessages() { messagesEl.className = 'active'; $('#main').classList.remove('welcome-mode'); }
+
+function renderChatList() {
+  chatList.innerHTML = '';
+  state.sessions.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'chat-item' + (s.id === state.currentSessionId ? ' active' : '');
+    div.innerHTML = `<span class="chat-item-title">${escapeHtml(s.title)}</span>
+      <span class="chat-item-actions">
+        <button data-action="rename" title="重命名"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>
+        <button data-action="delete" title="删除"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+      </span>`;
+    div.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action]')) {
+        const action = e.target.closest('[data-action]').dataset.action;
+        if (action === 'delete') deleteSession(s.id);
+        else if (action === 'rename') { const t = prompt('重命名对话:', s.title); if (t && t.trim()) renameSession(s.id, t.trim()); }
+        return;
+      }
+      switchSession(s.id);
+    });
+    chatList.appendChild(div);
+  });
+}
+
+async function loadAndRenderMessages(sessionId) {
+  let msgs = state.messages[sessionId];
+  if (!msgs || msgs.length === 0) { msgs = await IO.loadMessages(sessionId); state.messages[sessionId] = msgs; }
+  showMessages();
+  messagesEl.innerHTML = '';
+  msgs.forEach((m, i) => appendMessageEl(m.role, m.content, false, m.images, m.files, i));
+  scrollToBottom();
+}
+
+function appendMessageEl(role, content, animate = false, images = null, files = null, msgIndex = -1) {
+  const div = document.createElement('div');
+  div.className = 'message';
+  div.dataset.msgIndex = msgIndex;
+  div.dataset.role = role;
+  const avatarClass = role === 'user' ? 'user' : 'assistant';
+  const avatarSvg = role === 'user'
+    ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+    : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>';
+  const imgHtml = (images && images.length) ? renderMessageImages(images) : '';
+  const fileHtml = (files && files.length) ? renderFileChips(files) : '';
+  const textHtml = role === 'assistant' ? `<div class="message-text">${renderMarkdown(content)}</div>` : (content ? `<div class="message-text"><p>${escapeHtml(content)}</p></div>` : '');
+  const actionsHtml = `<div class="message-actions">
+    <button data-action="resend" title="重新发送"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+    ${role === 'user' ? '<button data-action="edit" title="编辑"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>' : ''}
+    <button data-action="copy" title="复制"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+    ${role === 'assistant' ? '<button data-action="branch" title="创建分支"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>' : ''}
+    <button data-action="delete" title="删除"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+  </div>`;
+  div.innerHTML = `<div class="message-avatar ${avatarClass}">${avatarSvg}</div><div class="message-content">${imgHtml}${fileHtml}${textHtml}${actionsHtml}</div>`;
+  messagesEl.appendChild(div);
+  if (animate) {
+    const c = div.querySelector('.message-content');
+    c.style.opacity = '0'; c.style.transform = 'translateY(8px)';
+    requestAnimationFrame(() => { c.style.transition = 'opacity .2s, transform .2s'; c.style.opacity = '1'; c.style.transform = 'translateY(0)'; });
+  }
+  return div;
+}
+function scrollToBottom() { const c = $('#chat-container'); requestAnimationFrame(() => { c.scrollTop = c.scrollHeight; }); }
+function updateMsgText(contentEl, html) {
+  let t = contentEl.querySelector('.message-text');
+  if (!t) { t = document.createElement('div'); t.className = 'message-text'; const a = contentEl.querySelector('.message-actions'); a ? contentEl.insertBefore(t, a) : contentEl.appendChild(t); }
+  t.innerHTML = html;
+}
+
+// ==================== Image Handling ====================
+function readFileAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function convertToJpeg(dataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const MAX_DIM = 2048;
+      let { width, height } = img;
+      if (width > MAX_DIM || height > MAX_DIM) {
+        const scale = Math.min(MAX_DIM / width, MAX_DIM / height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+function renderImagePreview() {
+  const bar = $('#image-preview');
+  if (state.pendingImages.length === 0) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  bar.style.display = 'flex';
+  bar.innerHTML = state.pendingImages.map((img, i) =>
+    `<div class="img-thumb"><img src="${img.dataUrl}" alt="${img.name}"><button class="img-remove" data-idx="${i}">✕</button></div>`
+  ).join('');
+  bar.querySelectorAll('.img-remove').forEach(btn => {
+    btn.onclick = () => { state.pendingImages.splice(+btn.dataset.idx, 1); renderImagePreview(); };
+  });
+}
+
+function renderMessageImages(images) {
+  if (!images || !images.length) return '';
+  return '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">' +
+    images.map(img => `<img src="${img}" style="max-width:320px;max-height:320px;border-radius:8px;cursor:pointer" onclick="window.open(this.src)">`).join('') +
+    '</div>';
+}
+
+function renderFileChips(files) {
+  if (!files || !files.length) return '';
+  const fileIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+  return '<div class="file-chips">' + files.map((f, i) =>
+    `<div class="file-chip" data-idx="${i}">${fileIcon}<span class="file-chip-name">${escapeHtml(f.name)}</span><span class="file-chip-size">${(f.size / 1024).toFixed(1)}KB</span></div>`
+  ).join('') + '</div>';
+}
+
+function showFilePreview(name, content) {
+  let overlay = document.getElementById('file-preview-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'file-preview-overlay';
+    overlay.className = 'file-preview-overlay';
+    overlay.innerHTML = `<div class="file-preview-box">
+      <div class="file-preview-header"><h4 id="fp-title"></h4><button id="fp-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      <div class="file-preview-body"><pre id="fp-content"></pre></div>
+    </div>`;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('show'); });
+    overlay.querySelector('#fp-close').onclick = () => overlay.classList.remove('show');
+  }
+  overlay.querySelector('#fp-title').textContent = name;
+  overlay.querySelector('#fp-content').textContent = content;
+  overlay.classList.add('show');
+}
+
+// ==================== File Handling ====================
+const TEXT_EXTS = /\.(txt|md|json|csv|js|ts|py|java|c|cpp|h|go|rs|rb|php|html|css|yaml|yml|xml|sql|sh|log)$/i;
+
+async function handleFiles(files) {
+  for (const file of files) {
+    if (file.type.startsWith('image/')) {
+      if (file.size > 20 * 1024 * 1024) { toast('图片不能超过 20MB', 'error'); continue; }
+      try {
+        let dataUrl = await readFileAsDataURL(file);
+        dataUrl = await convertToJpeg(dataUrl);
+        state.pendingImages.push({ dataUrl, name: file.name });
+      } catch {}
+    } else if (TEXT_EXTS.test(file.name)) {
+      if (file.size > 500 * 1024) { toast('文本文件不能超过 500KB', 'error'); continue; }
+      try {
+        const text = await readFileAsText(file);
+        state.pendingFiles.push({ name: file.name, content: text, size: file.size });
+      } catch {}
+    } else {
+      toast('不支持的文件格式: ' + file.name, 'error');
+    }
+  }
+  renderImagePreview();
+  renderFilePreview();
+}
+
+function readFileAsText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsText(file);
+  });
+}
+
+function renderFilePreview() {
+  let bar = $('#file-preview');
+  if (state.pendingFiles.length === 0) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'file-preview';
+    bar.style.cssText = 'display:flex;gap:6px;padding:6px 0 0;flex-wrap:wrap';
+    const inputContent = $('#input-content');
+    inputContent.insertBefore(bar, $('#image-preview'));
+  }
+  bar.style.display = 'flex';
+  bar.innerHTML = state.pendingFiles.map((f, i) =>
+    `<div class="file-thumb" style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--bg-tertiary);border:1px solid var(--border-light);border-radius:8px;font-size:12px;color:var(--text-secondary)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(f.name)}</span>
+      <span style="color:var(--text-muted)">${(f.size / 1024).toFixed(1)}KB</span>
+      <button class="file-remove" data-idx="${i}" style="background:none;border:none;color:var(--text-muted);padding:0;cursor:pointer;font-size:14px;line-height:1">✕</button>
+    </div>`
+  ).join('');
+  bar.querySelectorAll('.file-remove').forEach(btn => {
+    btn.onclick = () => { state.pendingFiles.splice(+btn.dataset.idx, 1); renderFilePreview(); };
+  });
+}
+
+function formatFileContent(files) {
+  if (!files || !files.length) return '';
+  return '\n\n---\n' + files.map(f => `[文件: ${f.name}]\n\`\`\`\n${f.content}\n\`\`\``).join('\n\n');
+}
+
+// ==================== Chat Logic ====================
+function getChatEndpoint(cfg) {
+  if (cfg.apiFormat === 'ollama') return cfg.endpoint;
+  let ep = cfg.endpoint.replace(/\/+$/, '');
+  if (!/\/chat\/completions$/.test(ep)) {
+    ep = ep.replace(/\/v1\/?$/, '') + '/v1/chat/completions';
+  }
+  return ep;
+}
+
+async function sendMessage(text, { skipUserMessage = false } = {}) {
+  if (state.streaming || (!text.trim() && state.pendingImages.length === 0 && state.pendingFiles.length === 0)) return;
+  const config = state.config;
+  if (!config.endpoint) { toast('请先配置 API 设置', 'error'); openSettings(); return; }
+
+const images = [...state.pendingImages];
+const files = [...state.pendingFiles];
+state.pendingImages = [];
+state.pendingFiles = [];
+renderImagePreview();
+renderFilePreview();
+
+  const fullText = text.trim() + formatFileContent(files);
+  const tempMode = state.tempChat;
+
+  let sessionId = state.currentSessionId;
+  if (!sessionId) { sessionId = createSession('新对话').id; }
+  const session = state.sessions.find(s => s.id === sessionId);
+
+  const fileData = files.map(f => ({ name: f.name, content: f.content, size: f.size }));
+  if (!skipUserMessage) {
+    const userMsg = { role: 'user', content: text.trim(), images: images.map(i => i.dataUrl), files: fileData, id: uid() };
+    if (!state.messages[sessionId]) state.messages[sessionId] = [];
+    state.messages[sessionId].push(userMsg);
+    if (!tempMode) IO.saveMessages(sessionId, state.messages[sessionId]);
+  }
+
+  const needRender = !state.currentSessionId;
+  if (needRender) {
+    if (tempMode) { showMessages(); }
+    else switchSession(sessionId);
+  }
+  showMessages();
+  if (!skipUserMessage && (!needRender || tempMode)) {
+    const userMsgIdx = state.messages[sessionId].length - 1;
+    appendMessageEl('user', text.trim(), true, images.map(i => i.dataUrl), fileData, userMsgIdx);
+  }
+  scrollToBottom();
+
+  const apiMessages = [];
+  if (config.systemPrompt) apiMessages.push({ role: 'system', content: config.systemPrompt });
+  const isOllama = config.apiFormat === 'ollama';
+  state.messages[sessionId].forEach(m => {
+    let msgContent = m.content || '';
+    if (m.files && m.files.length) {
+      msgContent += formatFileContent(m.files);
+    }
+    if (m.images && m.images.length) {
+      if (isOllama) {
+        const b64s = m.images.map(img => img.replace(/^data:image\/\w+;base64,/, ''));
+        apiMessages.push({ role: m.role, content: msgContent, images: b64s });
+      } else {
+        const content = [{ type: 'text', text: msgContent }];
+        m.images.forEach(img => content.push({ type: 'image_url', image_url: { url: img } }));
+        apiMessages.push({ role: m.role, content });
+      }
+    } else {
+      apiMessages.push({ role: m.role, content: msgContent });
+    }
+  });
+
+  state.streaming = true;
+  sendBtn.style.display = 'none';
+  stopBtn.style.display = 'flex';
+
+  const assistantDiv = appendMessageEl('assistant', '', false);
+  const contentEl = assistantDiv.querySelector('.message-content');
+  updateMsgText(contentEl, '<span class="typing-cursor"></span>');
+  scrollToBottom();
+
+  let fullResponse = '';
+  let reasoningBuffer = '';
+  let hasContent = false;
+  state.abortController = new AbortController();
+
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (!isOllama && config.apiKey) headers['Authorization'] = 'Bearer ' + config.apiKey;
+    const body = isOllama
+      ? { model: config.model, messages: apiMessages, stream: true, options: { temperature: config.temperature, num_predict: config.maxTokens } }
+      : { model: config.model, messages: apiMessages, temperature: config.temperature, max_tokens: config.maxTokens, stream: true };
+
+    const resp = await fetch(getChatEndpoint(config), { method: 'POST', headers, body: JSON.stringify(body), signal: state.abortController.signal, mode: 'cors' });
+    if (!resp.ok) throw new Error(`API 错误 ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed === 'data: [DONE]') continue;
+        const data = trimmed.startsWith('data: ') ? trimmed.slice(6).trim() : trimmed;
+        if (!data) continue;
+        try {
+          const json = JSON.parse(data);
+          if (isOllama) {
+            const delta = json.message?.content;
+            if (delta) { fullResponse += delta; updateMsgText(contentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom(); }
+            else if (json.message?.thinking && !fullResponse) { updateMsgText(contentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom(); }
+          } else {
+            const delta = json.choices?.[0]?.delta;
+            if (delta?.content) {
+              hasContent = true;
+              fullResponse += delta.content;
+              updateMsgText(contentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom();
+            } else if (delta?.reasoning_content && !hasContent) {
+              reasoningBuffer += delta.reasoning_content;
+              updateMsgText(contentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom();
+            }
+          }
+        } catch {}
+      }
+    }
+    if (!hasContent && reasoningBuffer) { fullResponse = reasoningBuffer; }
+    updateMsgText(contentEl, renderMarkdown(fullResponse));
+    state.messages[sessionId].push({ role: 'assistant', content: fullResponse, id: uid() });
+    assistantDiv.dataset.msgIndex = state.messages[sessionId].length - 1;
+    if (!tempMode) IO.saveMessages(sessionId, state.messages[sessionId]);
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      updateMsgText(contentEl, renderMarkdown(fullResponse || '（已停止生成）'));
+      if (fullResponse) { state.messages[sessionId].push({ role: 'assistant', content: fullResponse, id: uid() }); assistantDiv.dataset.msgIndex = state.messages[sessionId].length - 1; if (!tempMode) IO.saveMessages(sessionId, state.messages[sessionId]); }
+    } else { updateMsgText(contentEl, `<p style="color:#ef4444">⚠️ ${escapeHtml(err.message)}</p>`); toast('发送失败: ' + err.message, 'error'); }
+  } finally {
+    state.streaming = false; state.abortController = null;
+    sendBtn.style.display = 'flex'; stopBtn.style.display = 'none';
+    if (!tempMode && session && session.title === '新对话') generateTitle(sessionId, session).catch(() => {});
+  }
+}
+
+async function generateTitle(sessionId, session) {
+  const config = state.config;
+  if (!config.endpoint || !config.model) return;
+  const msgs = state.messages[sessionId] || [];
+
+  // Fast path: use first user message as title
+  const firstUser = msgs.find(m => m.role === 'user');
+  if (firstUser) {
+    let fallbackTitle = firstUser.content.replace(/\n.*$/s, '').slice(0, 30);
+    if (fallbackTitle) renameSession(sessionId, fallbackTitle);
+  }
+
+  // Best-effort: try API for a better title, but only pass user messages
+  const userContent = msgs.filter(m => m.role === 'user').slice(0, 2)
+    .map(m => m.content.replace(/\n.*$/s, '').slice(0, 100)).join('\n');
+  if (!userContent) return;
+  const apiMessages = [
+    { role: 'system', content: '用不超过15个字总结以下用户问题作为对话标题，直接输出，不要任何格式或说明。' },
+    { role: 'user', content: userContent },
+  ];
+  const isOllama = config.apiFormat === 'ollama';
+  const headers = { 'Content-Type': 'application/json' };
+  if (!isOllama && config.apiKey) headers['Authorization'] = 'Bearer ' + config.apiKey;
+  const body = isOllama
+    ? { model: config.model, messages: apiMessages, stream: false, think: false, options: { temperature: 0.1, num_predict: 100 } }
+    : { model: config.model, messages: apiMessages, temperature: 0.1, max_tokens: 100, stream: false };
+  try {
+    const resp = await fetch(getChatEndpoint(config), { method: 'POST', headers, body: JSON.stringify(body), mode: 'cors' });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const msg = isOllama ? data.message : data.choices?.[0]?.message;
+    const title = (msg?.content || '').trim();
+    if (title) renameSession(sessionId, title.replace(/^["'"'\s]+|["'"'\s]+$/g, ''));
+  } catch {}
+}
+
+// ==================== Settings ====================
+let currentApiFormat = 'ollama';
+let pendingStorageMode = 'privacy';
+
+function switchApiFormat(format) {
+  // Save current endpoint to its format field before switching
+  const prevFormat = currentApiFormat;
+  const epInput = $('#cfg-endpoint');
+  if (prevFormat === 'ollama') {
+    state.config.ollamaEndpoint = epInput.value.trim();
+  } else {
+    state.config.openaiEndpoint = epInput.value.trim();
+  }
+
+  currentApiFormat = format;
+  $$('.api-format-btn').forEach(b => b.classList.toggle('active', b.dataset.format === format));
+  const isOllama = format === 'ollama';
+  $('#cfg-endpoint-label').textContent = isOllama ? 'Ollama 端点' : 'LM Studio / OpenAI 端点';
+  const defaultEndpoint = isOllama ? 'http://127.0.0.1:11434/api/chat' : 'http://127.0.0.1:1234/v1/chat/completions';
+  const savedEndpoint = isOllama ? state.config.ollamaEndpoint : state.config.openaiEndpoint;
+  epInput.value = savedEndpoint || defaultEndpoint;
+  epInput.placeholder = defaultEndpoint;
+  $('#cfg-apikey').style.display = isOllama ? 'none' : 'block';
+  $('#cfg-apikey-label').style.display = isOllama ? 'none' : 'block';
+  renderModelList();
+}
+
+function renderModelList() {
+  const listEl = $('#cfg-model-list');
+  if (state.loadedModels.length === 0) { listEl.style.display = 'none'; listEl.innerHTML = ''; return; }
+  listEl.style.display = 'block';
+  const current = $('#cfg-model').value.trim();
+  listEl.innerHTML = state.loadedModels.map(m => `<div class="model-list-item${m === current ? ' active' : ''}" data-model="${m}">${m}</div>`).join('');
+  listEl.querySelectorAll('.model-list-item').forEach(el => {
+    el.onclick = () => { $('#cfg-model').value = el.dataset.model; renderModelList(); };
+  });
+}
+
+async function fetchModels() {
+  const endpoint = ($('#cfg-endpoint')?.value?.trim() || state.config.endpoint || '').trim();
+  const apiKey = ($('#cfg-apikey')?.value?.trim() || state.config.apiKey || '').trim();
+  const format = currentApiFormat || state.config.apiFormat || 'ollama';
+  if (!endpoint) { state.modelsLoading = false; updateModelDisplay(); toast('请先配置 API 端点', 'error'); return; }
+  const loadBtn = $('#cfg-load-models');
+  if (loadBtn) { loadBtn.textContent = '加载中...'; loadBtn.disabled = true; }
+  state.modelsLoading = true;
+  updateModelDisplay();
+  try {
+    let models = [];
+    if (format === 'ollama') {
+      const url = endpoint.replace(/\/api\/chat$/, '/api/tags');
+      const resp = await fetch(url, { mode: 'cors' });
+      if (!resp.ok) throw new Error('Ollama 响应错误: ' + resp.status);
+      models = (await resp.json()).models?.map(m => m.name).filter(Boolean) || [];
+    } else {
+      const baseUrl = endpoint.replace(/\/chat\/completions$/, '').replace(/\/v1\/?$/, '');
+      const headers = apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {};
+      const url = baseUrl + '/v1/models';
+      const resp = await fetch(url, { headers, mode: 'cors' });
+      if (!resp.ok) throw new Error('API 响应错误: ' + resp.status);
+      models = ((await resp.json()).data || []).map(m => m.id).filter(Boolean);
+    }
+    state.loadedModels = models;
+    renderModelList();
+    const currentModel = $('#cfg-model').value.trim() || state.config.model;
+    if (models.length > 0 && (!currentModel || !models.includes(currentModel))) {
+      state.config.model = models[0];
+      $('#cfg-model').value = models[0];
+      updateModelDisplay();
+    }
+    if (models.length > 0) toast('已加载 ' + models.length + ' 个模型', 'success');
+  } catch (err) {
+    state.loadedModels = [];
+    toast('加载模型失败: ' + err.message + (err.message.includes('Failed to fetch') ? '（浏览器可能阻止了跨域请求，请通过 HTTP 服务器打开此页面）' : ''), 'error');
+  } finally {
+    state.modelsLoading = false;
+    updateModelDisplay();
+    if (loadBtn) { loadBtn.textContent = '加载模型'; loadBtn.disabled = false; }
+  }
+}
+
+function openSettings() {
+  const c = state.config;
+  currentApiFormat = c.apiFormat || 'ollama';
+  switchApiFormat(currentApiFormat);
+  $('#cfg-apikey').value = c.apiKey || '';
+  $('#cfg-model').value = c.model || '';
+  $('#cfg-system').value = c.systemPrompt || '';
+  $('#cfg-temperature').value = c.temperature ?? 0.7;
+  $('#cfg-maxtokens').value = c.maxTokens ?? 8192;
+  renderModelList();
+  // Auto-fetch models when opening settings
+  const ep = $('#cfg-endpoint').value.trim();
+  if (ep) fetchModels();
+
+  pendingStorageMode = state.storageMode;
+  $$('.storage-option').forEach(opt => {
+    const isSelected = opt.dataset.mode === pendingStorageMode;
+    opt.classList.toggle('selected', isSelected);
+    opt.querySelector('input').checked = isSelected;
+  });
+  $('#server-config').style.display = pendingStorageMode === 'server' ? 'block' : 'none';
+  if (state.serverManualURL) {
+    $('#cfg-server-url').value = state.serverURL;
+  } else {
+    $('#cfg-server-url').value = detectAPIBase();
+    state.serverURL = detectAPIBase();
+  }
+  $('#cfg-server-token').value = state.serverToken;
+  updateStorageActions();
+
+  $$('.settings-tab')[0].click();
+  $('#settings-modal').classList.add('show');
+}
+
+function updateStorageActions() {
+  const actionsEl = $('#storage-actions');
+  actionsEl.innerHTML = '';
+  if (pendingStorageMode === 'cache') {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-danger btn-sm';
+    btn.textContent = '清空所有聊天记录';
+    btn.onclick = async () => {
+      if (!confirm('确定要清空所有聊天记录吗？此操作不可恢复。')) return;
+      await IO.clearAllMessages();
+      showWelcome();
+      toast('聊天记录已清空', 'success');
+    };
+    actionsEl.appendChild(btn);
+  } else if (pendingStorageMode === 'workspace') {
+    const bindBtn = document.createElement('button');
+    bindBtn.className = 'btn btn-primary btn-sm';
+    bindBtn.textContent = state.dirHandle ? '切换文件夹' : '选择文件夹';
+    bindBtn.onclick = bindWorkspace;
+    actionsEl.appendChild(bindBtn);
+    if (state.dirHandle) {
+      const unbindBtn = document.createElement('button');
+      unbindBtn.className = 'btn btn-secondary btn-sm';
+      unbindBtn.textContent = '解绑';
+      unbindBtn.onclick = unbindWorkspace;
+      actionsEl.appendChild(unbindBtn);
+      const info = document.createElement('div');
+      info.style.cssText = 'width:100%;font-size:12px;color:var(--text-muted);margin-top:4px';
+      info.textContent = '当前: ' + state.dirHandle.name;
+      actionsEl.appendChild(info);
+    }
+  } else if (pendingStorageMode === 'server') {
+    const testBtn = document.createElement('button');
+    testBtn.className = 'btn btn-primary btn-sm';
+    testBtn.textContent = '测试连接';
+    testBtn.onclick = async () => {
+      try {
+        const url = $('#cfg-server-url').value.trim() || detectAPIBase();
+        const headers = { 'Content-Type': 'application/json' };
+        const token = $('#cfg-server-token').value.trim();
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        const resp = await fetch(url.replace(/\/+$/, '') + '/health', { method: 'GET', headers });
+        if (!resp.ok) throw new Error('状态码 ' + resp.status);
+        toast('服务器连接成功', 'success');
+      } catch (err) { toast('连接失败: ' + err.message, 'error'); }
+    };
+    actionsEl.appendChild(testBtn);
+  }
+}
+
+async function bindWorkspace() {
+  if (!('showDirectoryPicker' in window)) { toast('当前浏览器不支持 File System Access API', 'error'); return; }
+  try {
+    const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    FSIO.dirHandle = dirHandle;
+    state.dirHandle = dirHandle;
+    MemIO.set('dirHandle', dirHandle);
+    MemIO.set('workspaceName', dirHandle.name);
+
+    const existingConfig = await FSIO.loadConfig();
+    if (existingConfig?.endpoint) state.config = { ...state.config, ...existingConfig };
+    else await FSIO.saveConfig(state.config);
+
+    const existingSessions = await FSIO.loadSessions();
+    if (existingSessions?.length > 0) state.sessions = existingSessions;
+    else await FSIO.saveSessions(state.sessions);
+
+    for (const sid of Object.keys(state.messages)) {
+      if (state.messages[sid].length > 0) await FSIO.saveMessages(sid, state.messages[sid]);
+    }
+    updateStorageActions();
+    updateModelDisplay();
+    updateStorageBadge();
+    renderChatList();
+    toast('工作空间已绑定: ' + dirHandle.name, 'success');
+  } catch (err) { if (err.name !== 'AbortError') toast('绑定失败: ' + err.message, 'error'); }
+}
+
+function unbindWorkspace() {
+  FSIO.dirHandle = null;
+  state.dirHandle = null;
+  MemIO.set('dirHandle', null);
+  MemIO.set('workspaceName', null);
+  state.storageMode = 'cache';
+  pendingStorageMode = 'cache';
+  $$('.storage-option').forEach(opt => {
+    const isSelected = opt.dataset.mode === 'cache';
+    opt.classList.toggle('selected', isSelected);
+    opt.querySelector('input').checked = isSelected;
+  });
+  updateStorageActions();
+  updateStorageBadge();
+  toast('工作空间已解绑', 'success');
+}
+
+function updateModelDisplay() {
+  const nameEl = $('#model-name');
+  if (nameEl) nameEl.textContent = state.config.model || '选择模型';
+  modelDropdown.innerHTML = '';
+  if (state.modelsLoading) {
+    const loading = document.createElement('div');
+    loading.className = 'model-option'; loading.style.color = 'var(--text-muted)'; loading.style.cursor = 'default';
+    loading.textContent = '加载模型中...';
+    modelDropdown.appendChild(loading);
+    return;
+  }
+  if (state.loadedModels.length === 0) {
+    const hint = document.createElement('div');
+    hint.className = 'model-option'; hint.style.color = 'var(--text-muted)'; hint.style.cursor = 'default';
+    hint.textContent = '没有可用模型，请检查配置';
+    modelDropdown.appendChild(hint);
+    return;
+  }
+  state.loadedModels.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'model-option' + (m === state.config.model ? ' active' : '');
+    div.textContent = m;
+    div.onclick = () => { state.config.model = m; IO.saveConfig(state.config); updateModelDisplay(); modelDropdown.classList.remove('show'); };
+    modelDropdown.appendChild(div);
+  });
+}
+
+function updateStorageBadge() {
+  const badge = $('#storage-badge');
+  if (!badge) return;
+  const labels = { privacy: '隐私模式', cache: '浏览器缓存', workspace: '工作空间', server: '服务器模式' };
+  badge.className = state.storageMode;
+  badge.innerHTML = `<span class="dot"></span>${labels[state.storageMode] || '隐私模式'}`;
+}
+
+// ==================== Events ====================
+const menuToggle = $('#menu-toggle');
+function updateMenuToggle() { menuToggle.classList.toggle('hidden', !sidebar.classList.contains('collapsed')); }
+
+menuToggle.onclick = () => { sidebar.classList.remove('collapsed'); updateMenuToggle(); };
+$('#sidebar-close').onclick = () => { sidebar.classList.add('collapsed'); updateMenuToggle(); };
+$('#sidebar-expand').onclick = () => { sidebar.classList.remove('collapsed'); updateMenuToggle(); };
+$('#new-chat-btn').onclick = () => { if (state.tempChat) setTempChatMode(false); showWelcome(); renderChatList(); };
+$('#btn-settings').onclick = openSettings;
+
+// Recent chats popup (collapsed sidebar)
+function renderRecentPopup() {
+  const popup = $('#recent-popup');
+  const recent = state.sessions.slice(0, 10);
+  if (!recent.length) { popup.innerHTML = '<div class="recent-popup-title">暂无最近聊天</div>'; return; }
+  popup.innerHTML = '<div class="recent-popup-title">最近聊天</div>' +
+    recent.map(s => `<div class="recent-popup-item" data-sid="${s.id}">${escapeHtml(s.title)}</div>`).join('');
+  popup.querySelectorAll('.recent-popup-item').forEach(el => {
+    el.onclick = () => { switchSession(el.dataset.sid); popup.classList.remove('show'); sidebar.classList.remove('collapsed'); updateMenuToggle(); };
+  });
+}
+
+$('#btn-recent-collapsed').onclick = (e) => {
+  e.stopPropagation();
+  const popup = $('#recent-popup');
+  const isOpen = popup.classList.contains('show');
+  if (isOpen) { popup.classList.remove('show'); return; }
+  renderRecentPopup();
+  popup.classList.add('show');
+};
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#recent-popup') && !e.target.closest('#btn-recent-collapsed')) {
+    $('#recent-popup').classList.remove('show');
+  }
+});
+
+$$('.settings-tab').forEach(tab => {
+  tab.onclick = () => {
+    $$('.settings-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    $$('.tab-panel').forEach(p => p.classList.remove('active'));
+    $(`#tab-${tab.dataset.tab}`).classList.add('active');
+  };
+});
+
+$$('.api-format-btn').forEach(btn => { btn.onclick = () => switchApiFormat(btn.dataset.format); });
+$('#cfg-load-models').onclick = fetchModels;
+$('#btn-detect-url').onclick = () => {
+  const d = detectAPIBase();
+  $('#cfg-server-url').value = d;
+  state.serverURL = d;
+  state.serverManualURL = false;
+  toast('地址已设置为: ' + d, 'success');
+};
+
+$$('.storage-option').forEach(opt => {
+  opt.onclick = () => {
+    pendingStorageMode = opt.dataset.mode;
+    $$('.storage-option').forEach(o => { o.classList.toggle('selected', o === opt); o.querySelector('input').checked = (o === opt); });
+    $('#server-config').style.display = pendingStorageMode === 'server' ? 'block' : 'none';
+    if (pendingStorageMode === 'server' && !state.serverManualURL) {
+      $('#cfg-server-url').value = detectAPIBase();
+    }
+    updateStorageActions();
+  };
+});
+
+$('#settings-close').onclick = $('#settings-cancel').onclick = () => $('#settings-modal').classList.remove('show');
+$('#settings-save').onclick = async () => {
+  const newEndpoint = $('#cfg-endpoint').value.trim();
+  state.config = {
+    apiFormat: currentApiFormat,
+    endpoint: newEndpoint,
+    apiKey: $('#cfg-apikey').value.trim(),
+    model: $('#cfg-model').value.trim(),
+    systemPrompt: $('#cfg-system').value.trim(),
+    temperature: parseFloat($('#cfg-temperature').value) || 0.7,
+    maxTokens: parseInt($('#cfg-maxtokens').value) || 8192,
+    ollamaEndpoint: currentApiFormat === 'ollama' ? newEndpoint : (state.config.ollamaEndpoint || ''),
+    openaiEndpoint: currentApiFormat === 'openai' ? newEndpoint : (state.config.openaiEndpoint || ''),
+  };
+  if (pendingStorageMode !== 'privacy') MemIO.set('config', state.config);
+  if (pendingStorageMode === 'workspace' && !state.dirHandle) {
+    toast('请先选择工作空间文件夹', 'error');
+    return;
+  }
+  if (pendingStorageMode === 'server') {
+    const url = $('#cfg-server-url').value.trim();
+    if (!url) { toast('请输入服务器地址', 'error'); return; }
+    state.serverURL = url;
+    state.serverToken = $('#cfg-server-token').value.trim();
+    state.serverManualURL = url !== detectAPIBase();
+    if (pendingStorageMode !== 'privacy') {
+      MemIO.set('serverURL', state.serverURL);
+      MemIO.set('serverToken', state.serverToken);
+      MemIO.set('serverManualURL', state.serverManualURL);
+    }
+  }
+  state.storageMode = pendingStorageMode;
+  if (pendingStorageMode === 'privacy') {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('abyss_')) keys.push(k);
+    }
+    keys.forEach(k => localStorage.removeItem(k));
+  } else {
+    MemIO.set('storageMode', state.storageMode);
+  }
+  if (state.storageMode === 'workspace') await FSIO.saveConfig(state.config);
+  if (state.storageMode === 'server') {
+    try { await ServerIO.saveConfig(state.config); } catch {}
+    try { await ServerIO.saveSessions(state.sessions); } catch {}
+  }
+  updateModelDisplay();
+  updateStorageBadge();
+  $('#settings-modal').classList.remove('show');
+  toast('设置已保存', 'success');
+};
+
+$$('.modal-overlay').forEach(el => { el.addEventListener('click', (e) => { if (e.target === el) el.classList.remove('show'); }); });
+topbarModel.onclick = (e) => { e.stopPropagation(); modelDropdown.classList.toggle('show'); };
+document.addEventListener('click', () => modelDropdown.classList.remove('show'));
+
+// Message actions delegation
+messagesEl.addEventListener('click', async (e) => {
+  // File chip preview
+  const chip = e.target.closest('.file-chip');
+  if (chip) {
+    const idx = +chip.dataset.idx;
+    const msg = chip.closest('.message');
+    if (!msg) return;
+    const msgIdx = +msg.dataset.msgIndex;
+    const sessionId = state.currentSessionId;
+    const msgs = state.messages[sessionId] || [];
+    if (msgs[msgIdx]?.files?.[idx]) showFilePreview(msgs[msgIdx].files[idx].name, msgs[msgIdx].files[idx].content);
+    return;
+  }
+
+  const actionBtn = e.target.closest('[data-action]');
+  if (!actionBtn) return;
+  const msgEl = actionBtn.closest('.message');
+  if (!msgEl) return;
+  const msgIdx = +msgEl.dataset.msgIndex;
+  const role = msgEl.dataset.role;
+  const sessionId = state.currentSessionId;
+  const msgs = state.messages[sessionId] || [];
+  if (msgIdx < 0 || msgIdx >= msgs.length) return;
+  const action = actionBtn.dataset.action;
+  const msg = msgs[msgIdx];
+
+  if (action === 'delete') {
+    msgs.splice(msgIdx, 1);
+    IO.saveMessages(sessionId, msgs);
+    loadAndRenderMessages(sessionId);
+  } else if (action === 'copy') {
+    navigator.clipboard.writeText(msg.content || '');
+    toast('已复制到剪贴板', 'success');
+  } else if (action === 'branch' && role === 'assistant') {
+    // Create a new session with messages up to this point
+    const branchMsgs = msgs.slice(0, msgIdx + 1);
+    const newSession = createSession(msg.content?.slice(0, 30) || '分支对话');
+    state.messages[newSession.id] = JSON.parse(JSON.stringify(branchMsgs));
+    IO.saveMessages(newSession.id, state.messages[newSession.id]);
+    switchSession(newSession.id);
+    toast('已创建分支对话', 'success');
+  } else if (action === 'resend') {
+    let targetIdx, apiUpToIdx;
+    if (role === 'user') {
+      if (msgs[msgIdx + 1] && msgs[msgIdx + 1].role === 'assistant') msgs.splice(msgIdx + 1, 1);
+      targetIdx = msgIdx;
+      apiUpToIdx = msgIdx;
+    } else {
+      msgs.splice(msgIdx, 1);
+      targetIdx = msgIdx - 1;
+      apiUpToIdx = msgIdx - 1;
+    }
+    IO.saveMessages(sessionId, msgs);
+    await loadAndRenderMessages(sessionId);
+
+    const targetDiv = messagesEl.querySelector(`[data-msg-index="${targetIdx}"]`);
+    if (!targetDiv) return;
+    const assistantDiv = appendMessageEl('assistant', '', false);
+    targetDiv.after(assistantDiv);
+    const assistantContentEl = assistantDiv.querySelector('.message-content');
+    updateMsgText(assistantContentEl, '<span class="typing-cursor"></span>');
+    scrollToBottom();
+
+    const config = state.config;
+    const isOllama = config.apiFormat === 'ollama';
+    const apiMessages = [];
+    if (config.systemPrompt) apiMessages.push({ role: 'system', content: config.systemPrompt });
+    for (let i = 0; i <= apiUpToIdx; i++) {
+      const m = msgs[i];
+      let msgContent = m.content || '';
+      if (m.files && m.files.length) msgContent += formatFileContent(m.files);
+      if (m.images && m.images.length) {
+        if (isOllama) {
+          const b64s = m.images.map(img => img.replace(/^data:image\/\w+;base64,/, ''));
+          apiMessages.push({ role: m.role, content: msgContent, images: b64s });
+        } else {
+          const c = [{ type: 'text', text: msgContent }];
+          m.images.forEach(img => c.push({ type: 'image_url', image_url: { url: img } }));
+          apiMessages.push({ role: m.role, content: c });
+        }
+      } else {
+        apiMessages.push({ role: m.role, content: msgContent });
+      }
+    }
+
+    state.streaming = true;
+    sendBtn.style.display = 'none';
+    stopBtn.style.display = 'flex';
+    let fullResponse = '';
+    state.abortController = new AbortController();
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (!isOllama && config.apiKey) headers['Authorization'] = 'Bearer ' + config.apiKey;
+      const body = isOllama
+        ? { model: config.model, messages: apiMessages, stream: true, options: { temperature: config.temperature, num_predict: config.maxTokens } }
+        : { model: config.model, messages: apiMessages, temperature: config.temperature, max_tokens: config.maxTokens, stream: true };
+      const resp = await fetch(getChatEndpoint(config), { method: 'POST', headers, body: JSON.stringify(body), signal: state.abortController.signal, mode: 'cors' });
+      if (!resp.ok) throw new Error(`API 错误 ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let reasoningBuffer = '';
+      let hasContent = false;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed === 'data: [DONE]') continue;
+          const data = trimmed.startsWith('data: ') ? trimmed.slice(6).trim() : trimmed;
+          if (!data) continue;
+          try {
+            const json = JSON.parse(data);
+            if (isOllama) {
+              const delta = json.message?.content;
+              if (delta) { fullResponse += delta; updateMsgText(assistantContentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom(); }
+              else if (json.message?.thinking && !fullResponse) { updateMsgText(assistantContentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom(); }
+            } else {
+              const delta = json.choices?.[0]?.delta;
+              if (delta?.content) {
+                hasContent = true;
+                fullResponse += delta.content;
+                updateMsgText(assistantContentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom();
+              } else if (delta?.reasoning_content && !hasContent) {
+                reasoningBuffer += delta.reasoning_content;
+                updateMsgText(assistantContentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom();
+              }
+            }
+          } catch {}
+        }
+      }
+      if (!hasContent && reasoningBuffer) { fullResponse = reasoningBuffer; }
+      updateMsgText(assistantContentEl, renderMarkdown(fullResponse));
+      msgs.splice(apiUpToIdx + 1, 0, { role: 'assistant', content: fullResponse, id: uid() });
+      assistantDiv.dataset.msgIndex = apiUpToIdx + 1;
+      IO.saveMessages(sessionId, msgs);
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        updateMsgText(assistantContentEl, renderMarkdown(fullResponse || '（已停止生成）'));
+        if (fullResponse) { msgs.splice(apiUpToIdx + 1, 0, { role: 'assistant', content: fullResponse, id: uid() }); assistantDiv.dataset.msgIndex = apiUpToIdx + 1; IO.saveMessages(sessionId, msgs); }
+      } else { updateMsgText(assistantContentEl, `<p style="color:#ef4444">⚠️ ${escapeHtml(err.message)}</p>`); toast('发送失败: ' + err.message, 'error'); }
+    } finally {
+      state.streaming = false; state.abortController = null;
+      sendBtn.style.display = 'flex'; stopBtn.style.display = 'none';
+    }
+  } else if (action === 'edit' && role === 'user') {
+    // Inline edit
+    const contentEl = msgEl.querySelector('.message-content');
+    const currentText = msg.content || '';
+    const images = msg.images || [];
+    const files = msg.files || [];
+
+    let attachHtml = '';
+    if (images.length) {
+      attachHtml += '<div class="edit-images" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">' +
+        images.map((img, i) => `<div class="edit-img-wrap" data-img-idx="${i}" style="position:relative;width:80px;height:80px;border-radius:8px;overflow:hidden;border:1px solid var(--border-light)">
+          <img src="${img}" style="width:100%;height:100%;object-fit:cover">
+          <button class="edit-img-remove" style="position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.65);border:none;color:white;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="删除图片">×</button>
+        </div>`).join('') + '</div>';
+    }
+    if (files.length) {
+      const fileIcon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+      attachHtml += '<div class="edit-files" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' +
+        files.map((f, i) => `<div class="edit-file-chip" data-file-idx="${i}" style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:var(--bg-tertiary);border:1px solid var(--border-light);border-radius:6px;font-size:12px;color:var(--text-secondary)">
+          ${fileIcon}<span>${escapeHtml(f.name)}</span>
+          <button class="edit-file-remove" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:0 2px;font-size:12px" title="删除文件">×</button>
+        </div>`).join('') + '</div>';
+    }
+
+    const editHtml = `<div class="inline-edit">
+      ${attachHtml}
+      <textarea class="inline-edit-input">${escapeHtml(currentText)}</textarea>
+      <div class="inline-edit-actions">
+        <button class="btn btn-sm btn-secondary" data-edit-action="cancel">取消</button>
+        <button class="btn btn-sm btn-primary" data-edit-action="save">保存并重新发送</button>
+      </div>
+    </div>`;
+    const originalHtml = contentEl.innerHTML;
+    contentEl.dataset.originalHtml = originalHtml;
+    contentEl.innerHTML = editHtml;
+
+    // Image delete handlers
+    contentEl.querySelectorAll('.edit-img-remove').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const wrap = btn.closest('.edit-img-wrap');
+        const idx = +wrap.dataset.imgIdx;
+        wrap.remove();
+        msg.images.splice(idx, 1);
+        // Re-index remaining
+        contentEl.querySelectorAll('.edit-img-wrap').forEach((w, i) => w.dataset.imgIdx = i);
+      });
+    });
+    // File delete handlers
+    contentEl.querySelectorAll('.edit-file-remove').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const chip = btn.closest('.edit-file-chip');
+        const idx = +chip.dataset.fileIdx;
+        chip.remove();
+        msg.files.splice(idx, 1);
+        contentEl.querySelectorAll('.edit-file-chip').forEach((c, i) => c.dataset.fileIdx = i);
+      });
+    });
+
+    const textarea = contentEl.querySelector('.inline-edit-input');
+    textarea.focus();
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+    textarea.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) {
+        ev.preventDefault();
+        contentEl.querySelector('[data-edit-action="save"]').click();
+      }
+      if (ev.key === 'Escape') {
+        contentEl.querySelector('[data-edit-action="cancel"]').click();
+      }
+    });
+  }
+});
+
+// Edit action delegation
+messagesEl.addEventListener('click', async (e) => {
+  const editBtn = e.target.closest('[data-edit-action]');
+  if (!editBtn) return;
+  const action = editBtn.dataset.editAction;
+  const contentEl = editBtn.closest('.message-content');
+  if (!contentEl) return;
+  const msgEl = contentEl.closest('.message');
+  const msgIdx = +msgEl.dataset.msgIndex;
+  const sessionId = state.currentSessionId;
+  const msgs = state.messages[sessionId] || [];
+
+  if (action === 'cancel') {
+    contentEl.innerHTML = contentEl.dataset.originalHtml || '';
+  } else if (action === 'save') {
+    const textarea = contentEl.querySelector('.inline-edit-input');
+    const newContent = textarea.value.trim();
+    if (!newContent) { toast('内容不能为空', 'error'); return; }
+    msgs[msgIdx].content = newContent;
+    if (msgs[msgIdx + 1] && msgs[msgIdx + 1].role === 'assistant') msgs.splice(msgIdx + 1, 1);
+    IO.saveMessages(sessionId, msgs);
+    await loadAndRenderMessages(sessionId);
+
+    const userMsgDiv = messagesEl.querySelector(`[data-msg-index="${msgIdx}"]`);
+    if (!userMsgDiv) return;
+    const assistantDiv = appendMessageEl('assistant', '', false);
+    userMsgDiv.after(assistantDiv);
+    const assistantContentEl = assistantDiv.querySelector('.message-content');
+    updateMsgText(assistantContentEl, '<span class="typing-cursor"></span>');
+    scrollToBottom();
+
+    const config = state.config;
+    const isOllama = config.apiFormat === 'ollama';
+    const apiMessages = [];
+    if (config.systemPrompt) apiMessages.push({ role: 'system', content: config.systemPrompt });
+    for (let i = 0; i <= msgIdx; i++) {
+      const m = msgs[i];
+      let msgContent = m.content || '';
+      if (m.files && m.files.length) msgContent += formatFileContent(m.files);
+      if (m.images && m.images.length) {
+        if (isOllama) {
+          const b64s = m.images.map(img => img.replace(/^data:image\/\w+;base64,/, ''));
+          apiMessages.push({ role: m.role, content: msgContent, images: b64s });
+        } else {
+          const c = [{ type: 'text', text: msgContent }];
+          m.images.forEach(img => c.push({ type: 'image_url', image_url: { url: img } }));
+          apiMessages.push({ role: m.role, content: c });
+        }
+      } else {
+        apiMessages.push({ role: m.role, content: msgContent });
+      }
+    }
+
+    state.streaming = true;
+    sendBtn.style.display = 'none';
+    stopBtn.style.display = 'flex';
+    let fullResponse = '';
+    state.abortController = new AbortController();
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (!isOllama && config.apiKey) headers['Authorization'] = 'Bearer ' + config.apiKey;
+      const body = isOllama
+        ? { model: config.model, messages: apiMessages, stream: true, options: { temperature: config.temperature, num_predict: config.maxTokens } }
+        : { model: config.model, messages: apiMessages, temperature: config.temperature, max_tokens: config.maxTokens, stream: true };
+      const resp = await fetch(getChatEndpoint(config), { method: 'POST', headers, body: JSON.stringify(body), signal: state.abortController.signal, mode: 'cors' });
+      if (!resp.ok) throw new Error(`API 错误 ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let reasoningBuffer = '';
+      let hasContent = false;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed === 'data: [DONE]') continue;
+          const data = trimmed.startsWith('data: ') ? trimmed.slice(6).trim() : trimmed;
+          if (!data) continue;
+          try {
+            const json = JSON.parse(data);
+            if (isOllama) {
+              const delta = json.message?.content;
+              if (delta) { fullResponse += delta; updateMsgText(assistantContentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom(); }
+              else if (json.message?.thinking && !fullResponse) { updateMsgText(assistantContentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom(); }
+            } else {
+              const delta = json.choices?.[0]?.delta;
+              if (delta?.content) {
+                hasContent = true;
+                fullResponse += delta.content;
+                updateMsgText(assistantContentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom();
+              } else if (delta?.reasoning_content && !hasContent) {
+                reasoningBuffer += delta.reasoning_content;
+                updateMsgText(assistantContentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom();
+              }
+            }
+          } catch {}
+        }
+      }
+      if (!hasContent && reasoningBuffer) { fullResponse = reasoningBuffer; }
+      updateMsgText(assistantContentEl, renderMarkdown(fullResponse));
+      msgs.splice(msgIdx + 1, 0, { role: 'assistant', content: fullResponse, id: uid() });
+      assistantDiv.dataset.msgIndex = msgIdx + 1;
+      IO.saveMessages(sessionId, msgs);
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        updateMsgText(assistantContentEl, renderMarkdown(fullResponse || '（已停止生成）'));
+        if (fullResponse) { msgs.splice(msgIdx + 1, 0, { role: 'assistant', content: fullResponse, id: uid() }); assistantDiv.dataset.msgIndex = msgIdx + 1; IO.saveMessages(sessionId, msgs); }
+      } else { updateMsgText(assistantContentEl, `<p style="color:#ef4444">⚠️ ${escapeHtml(err.message)}</p>`); toast('发送失败: ' + err.message, 'error'); }
+    } finally {
+      state.streaming = false; state.abortController = null;
+      sendBtn.style.display = 'flex'; stopBtn.style.display = 'none';
+    }
+  }
+});
+
+chatInput.addEventListener('input', () => { chatInput.style.height = 'auto'; chatInput.style.height = Math.min(chatInput.scrollHeight, 200) + 'px'; });
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const t = chatInput.value; chatInput.value = ''; chatInput.style.height = 'auto'; sendMessage(t); }
+});
+sendBtn.onclick = () => { const t = chatInput.value; chatInput.value = ''; chatInput.style.height = 'auto'; sendMessage(t); };
+stopBtn.onclick = () => { if (state.abortController) state.abortController.abort(); };
+$$('.quick-prompt').forEach(btn => { btn.onclick = () => { const p = btn.dataset.prompt; chatInput.value = p; sendMessage(p); chatInput.value = ''; }; });
+
+// Image/file upload
+$('#btn-attach').onclick = () => $('#file-input').click();
+$('#file-input').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = '' });
+chatInput.addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items;
+  if (!items) return;
+  const files = [];
+  for (const item of items) {
+    if (item.type.startsWith('image/')) { const f = item.getAsFile(); if (f) files.push(f); }
+    else if (item.kind === 'string') { /* text paste handled normally */ }
+  }
+  if (files.length) { e.preventDefault(); handleFiles(files); }
+});
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  handleFiles([...(e.dataTransfer?.files || [])]);
+});
+
+// Temp chat
+function setTempChatMode(on) {
+  state.tempChat = on;
+  const btn = $('#btn-temp-chat');
+  btn.classList.toggle('active', on);
+  btn.querySelector('.icon-temp').style.display = on ? 'none' : 'block';
+  btn.querySelector('.icon-close').style.display = on ? 'block' : 'none';
+  btn.title = on ? '关闭临时聊天' : '临时聊天';
+  const hint = $('#temp-chat-hint');
+  if (hint) hint.style.display = on ? 'block' : 'none';
+}
+$('#btn-temp-chat').onclick = () => {
+  if (state.tempChat) {
+    setTempChatMode(false);
+    showWelcome();
+  } else {
+    setTempChatMode(true);
+    state.currentSessionId = null;
+    state.messages = {};
+    showWelcome();
+  }
+};
+
+function promptWorkspaceAuth() {
+  if (state.dirHandle) return;
+  const lastName = MemIO.get('workspaceName') || '';
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay show';
+  overlay.innerHTML = `<div class="modal" style="max-width:420px">
+    <div class="modal-header"><h3>需要授权</h3></div>
+    <div class="modal-body">
+      <p style="color:var(--text-secondary);font-size:14px;line-height:1.6;margin:0">
+        工作空间模式需要访问本地文件夹${lastName ? '（上次使用：<b style="color:var(--text-primary)">' + lastName + '</b>）' : ''}。请点击下方按钮选择文件夹以完成授权。
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="auth-later">稍后再说</button>
+      <button class="btn btn-primary" id="auth-select">选择文件夹</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#auth-later').onclick = () => overlay.remove();
+  overlay.querySelector('#auth-select').onclick = async () => {
+    try {
+      const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      FSIO.dirHandle = dirHandle;
+      state.dirHandle = dirHandle;
+      MemIO.set('dirHandle', dirHandle);
+      MemIO.set('workspaceName', dirHandle.name);
+      const existingConfig = await FSIO.loadConfig();
+      if (existingConfig?.endpoint) state.config = { ...state.config, ...existingConfig };
+      else await FSIO.saveConfig(state.config);
+      const existingSessions = await FSIO.loadSessions();
+      if (existingSessions?.length > 0) state.sessions = existingSessions;
+      else await FSIO.saveSessions(state.sessions);
+      for (const sid of Object.keys(state.messages)) {
+        if (state.messages[sid].length > 0) await FSIO.saveMessages(sid, state.messages[sid]);
+      }
+      updateModelDisplay();
+      renderChatList();
+      if (state.sessions.length > 0) switchSession(state.sessions[0].id);
+      else showWelcome();
+      toast('工作空间已绑定: ' + dirHandle.name, 'success');
+      overlay.remove();
+    } catch (err) {
+      if (err.name !== 'AbortError') toast('绑定失败: ' + err.message, 'error');
+    }
+  };
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+}
+
+// ==================== Init ====================
+async function init() {
+  const savedMode = MemIO.get('storageMode');
+  if (savedMode && savedMode !== 'privacy') state.storageMode = savedMode;
+
+  if (state.storageMode !== 'privacy') {
+    const savedConfig = MemIO.get('config');
+    if (savedConfig) state.config = { ...state.config, ...savedConfig };
+  }
+
+  if (state.storageMode === 'server') {
+    state.serverURL = MemIO.get('serverURL') || detectAPIBase();
+    state.serverToken = MemIO.get('serverToken') || '';
+    state.serverManualURL = MemIO.get('serverManualURL') || false;
+    try {
+      const srvConfig = await ServerIO.loadConfig();
+      if (srvConfig?.endpoint) state.config = { ...state.config, ...srvConfig };
+      const srvSessions = await ServerIO.loadSessions();
+      if (srvSessions?.length > 0) state.sessions = srvSessions;
+    } catch { /* server unreachable, continue with local state */ }
+  } else if (state.storageMode === 'workspace') {
+    const granted = await FSIO.init();
+    if (granted) {
+      const wsConfig = await FSIO.loadConfig();
+      if (wsConfig?.endpoint) state.config = { ...state.config, ...wsConfig };
+      const wsSessions = await FSIO.loadSessions();
+      if (wsSessions?.length > 0) state.sessions = wsSessions;
+    } else {
+      setTimeout(() => promptWorkspaceAuth(), 500);
+    }
+  } else if (state.storageMode === 'cache') {
+    const savedSessions = MemIO.get('sessions');
+    if (savedSessions) state.sessions = savedSessions;
+    const savedMessages = MemIO.get('messages');
+    if (savedMessages) state.messages = savedMessages;
+  }
+
+  updateStorageBadge();
+  renderChatList();
+  updateMenuToggle();
+
+  if (state.sessions.length > 0) switchSession(state.sessions[0].id);
+  else showWelcome();
+
+  if (state.config.endpoint) {
+    state.modelsLoading = true;
+    fetchModels();
+  }
+  updateModelDisplay();
+
+  setInterval(() => {
+    if (state.storageMode === 'privacy') return;
+    MemIO.set('config', state.config);
+    MemIO.set('storageMode', state.storageMode);
+    if (state.storageMode === 'cache') {
+      MemIO.set('sessions', state.sessions);
+    }
+    MemIO.set('serverURL', state.serverURL);
+    MemIO.set('serverToken', state.serverToken);
+    MemIO.set('serverManualURL', state.serverManualURL);
+  }, 5000);
+}
+
+init();
+})();
+</script>
+</body>
+</html>
