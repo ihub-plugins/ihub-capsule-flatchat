@@ -1231,6 +1231,7 @@ function openSettings() {
   const c = state.config;
   currentApiFormat = c.apiFormat || 'ollama';
   switchApiFormat(currentApiFormat);
+  $('#cfg-endpoint').value = c.endpoint || '';
   $('#cfg-apikey').value = c.apiKey || '';
   $('#cfg-model').value = c.model || '';
   $('#cfg-system').value = c.systemPrompt || '';
