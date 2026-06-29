@@ -721,7 +721,7 @@ function createSession(title) {
   const session = { id, title: title || '新对话', createdAt: Date.now(), updatedAt: Date.now() };
   state.sessions.unshift(session);
   state.messages[id] = [];
-  IO.saveSessions(state.sessions);
+  if (!state.tempChat) IO.saveSessions(state.sessions);
   return session;
 }
 function switchSession(id) {
@@ -990,7 +990,10 @@ renderFilePreview();
   const tempMode = state.tempChat;
 
   let sessionId = state.currentSessionId;
-  if (!sessionId) { sessionId = createSession('新对话').id; }
+  if (!sessionId) {
+    sessionId = createSession('新对话').id;
+    if (tempMode) state._tempSessionId = sessionId;
+  }
   const session = state.sessions.find(s => s.id === sessionId);
 
   const fileData = files.map(f => ({ name: f.name, content: f.content, size: f.size }));
@@ -1399,7 +1402,7 @@ function updateMenuToggle() { menuToggle.classList.toggle('hidden', !sidebar.cla
 menuToggle.onclick = () => { sidebar.classList.remove('collapsed'); updateMenuToggle(); };
 $('#sidebar-close').onclick = () => { sidebar.classList.add('collapsed'); updateMenuToggle(); };
 $('#sidebar-expand').onclick = () => { sidebar.classList.remove('collapsed'); updateMenuToggle(); };
-$('#new-chat-btn').onclick = () => { if (state.tempChat) setTempChatMode(false); showWelcome(); renderChatList(); };
+$('#new-chat-btn').onclick = () => { if (state.tempChat) { setTempChatMode(false); cleanupTempSession(); } showWelcome(); renderChatList(); };
 $('#btn-settings').onclick = openSettings;
 
 // Recent chats popup (collapsed sidebar)
@@ -1895,14 +1898,26 @@ function setTempChatMode(on) {
   const hint = $('#temp-chat-hint');
   if (hint) hint.style.display = on ? 'block' : 'none';
 }
+function cleanupTempSession() {
+  const tempId = state._tempSessionId;
+  if (tempId) {
+    state.sessions = state.sessions.filter(s => s.id !== tempId);
+    delete state.messages[tempId];
+    IO.deleteSession(tempId).catch(() => {});
+    IO.saveSessions(state.sessions);
+    state._tempSessionId = null;
+  }
+}
 $('#btn-temp-chat').onclick = () => {
   if (state.tempChat) {
+    cleanupTempSession();
     setTempChatMode(false);
     showWelcome();
   } else {
     setTempChatMode(true);
     state.currentSessionId = null;
     state.messages = {};
+    state._tempSessionId = null;
     showWelcome();
   }
 };
