@@ -1219,7 +1219,7 @@ async function fetchModels() {
     if (models.length > 0) toast('已加载 ' + models.length + ' 个模型', 'success');
   } catch (err) {
     state.loadedModels = [];
-    toast('加载模型失败: ' + err.message + (err.message.includes('Failed to fetch') ? '（浏览器可能阻止了跨域请求，请通过 HTTP 服务器打开此页面）' : ''), 'error');
+    toast('加载模型失败: ' + err.message + (err.message.includes('Failed to fetch') ? '（请检查模型服务器是否正常运行以及是否启用 CORS）' : ''), 'error');
   } finally {
     state.modelsLoading = false;
     updateModelDisplay();
