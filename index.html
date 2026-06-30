@@ -125,6 +125,10 @@ input,textarea,select{font-family:inherit}
 .message-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;margin-top:2px}
 .message-avatar.user{background:var(--accent-green);color:white}
 .message-avatar.assistant{background:var(--bg-tertiary);color:var(--text-primary)}
+.message-reasoning{margin:8px 0;font-size:13px;line-height:1.5}
+.message-reasoning summary{cursor:pointer;color:var(--text-muted);user-select:none;padding:4px 0}
+.message-reasoning summary:hover{color:var(--text-primary)}
+.message-reasoning .reasoning-content{padding:8px 12px;margin-top:4px;background:var(--bg-tertiary);border-radius:8px;color:var(--text-secondary);border:1px solid var(--border-light);overflow-x:auto}
 .message-content{flex:1;min-width:0;line-height:1.75;font-size:16px;color:var(--text-primary)}
 .message-content p{margin-bottom:14px}
 .message-content p:last-child{margin-bottom:0}
@@ -630,9 +634,10 @@ const IO = {
     return [];
   },
   async saveMessages(sid, msgs) {
-    if (this.mode === 'server') return ServerIO.saveMessages(sid, msgs);
-    if (this.mode === 'workspace') return FSIO.saveMessages(sid, msgs);
-    if (this.mode === 'cache') MemIO.set('msg_' + sid, msgs);
+    const clean = msgs.map(m => { if (m.reasoning) { const { reasoning, ...rest } = m; return rest; } return m; });
+    if (this.mode === 'server') return ServerIO.saveMessages(sid, clean);
+    if (this.mode === 'workspace') return FSIO.saveMessages(sid, clean);
+    if (this.mode === 'cache') MemIO.set('msg_' + sid, clean);
   },
   async deleteSession(sid) {
     if (this.mode === 'server') return ServerIO.deleteSession(sid);
@@ -786,11 +791,11 @@ async function loadAndRenderMessages(sessionId) {
   if (!msgs || msgs.length === 0) { msgs = await IO.loadMessages(sessionId); state.messages[sessionId] = msgs; }
   showMessages();
   messagesEl.innerHTML = '';
-  msgs.forEach((m, i) => appendMessageEl(m.role, m.content, false, m.images, m.files, i));
+  msgs.forEach((m, i) => appendMessageEl(m.role, m.content, false, m.images, m.files, i, m.reasoning));
   scrollToBottom();
 }
 
-function appendMessageEl(role, content, animate = false, images = null, files = null, msgIndex = -1) {
+function appendMessageEl(role, content, animate = false, images = null, files = null, msgIndex = -1, reasoning = null) {
   const div = document.createElement('div');
   div.className = 'message';
   div.dataset.msgIndex = msgIndex;
@@ -801,6 +806,7 @@ function appendMessageEl(role, content, animate = false, images = null, files = 
     : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>';
   const imgHtml = (images && images.length) ? renderMessageImages(images) : '';
   const fileHtml = (files && files.length) ? renderFileChips(files) : '';
+  const reasoningHtml = reasoning ? `<details class="message-reasoning"><summary>思考过程</summary><div class="reasoning-content">${renderMarkdown(reasoning)}</div></details>` : '';
   const textHtml = role === 'assistant' ? `<div class="message-text">${renderMarkdown(content)}</div>` : (content ? `<div class="message-text"><p>${escapeHtml(content)}</p></div>` : '');
   const actionsHtml = `<div class="message-actions">
     <button data-action="resend" title="重新发送"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
@@ -809,7 +815,7 @@ function appendMessageEl(role, content, animate = false, images = null, files = 
     ${role === 'assistant' ? '<button data-action="branch" title="创建分支"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>' : ''}
     <button data-action="delete" title="删除"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
   </div>`;
-  div.innerHTML = `<div class="message-avatar ${avatarClass}">${avatarSvg}</div><div class="message-content">${imgHtml}${fileHtml}${textHtml}${actionsHtml}</div>`;
+  div.innerHTML = `<div class="message-avatar ${avatarClass}">${avatarSvg}</div><div class="message-content">${imgHtml}${fileHtml}${reasoningHtml}${textHtml}${actionsHtml}</div>`;
   messagesEl.appendChild(div);
   if (animate) {
     const c = div.querySelector('.message-content');
@@ -817,6 +823,23 @@ function appendMessageEl(role, content, animate = false, images = null, files = 
     requestAnimationFrame(() => { c.style.transition = 'opacity .2s, transform .2s'; c.style.opacity = '1'; c.style.transform = 'translateY(0)'; });
   }
   return div;
+}
+function closeReasoning(assistantDiv) {
+  const details = assistantDiv.querySelector('.message-reasoning');
+  if (details) details.open = false;
+}
+function updateReasoningUI(assistantDiv, text) {
+  const contentEl = assistantDiv.querySelector('.message-content');
+  let details = contentEl.querySelector('.message-reasoning');
+  if (!details) {
+    details = document.createElement('details');
+    details.className = 'message-reasoning';
+    details.innerHTML = '<summary>思考过程</summary><div class="reasoning-content"></div>';
+    const textEl = contentEl.querySelector('.message-text');
+    contentEl.insertBefore(details, textEl);
+  }
+  details.querySelector('.reasoning-content').innerHTML = renderMarkdown(text);
+  if (!details.open) details.open = true;
 }
 function scrollToBottom() { const c = $('#chat-container'); requestAnimationFrame(() => { c.scrollTop = c.scrollHeight; }); }
 function updateMsgText(contentEl, html) {
@@ -1090,32 +1113,35 @@ renderFilePreview();
         try {
           const json = JSON.parse(data);
           if (isOllama) {
+            const thinking = json.message?.thinking;
+            if (thinking) { reasoningBuffer += thinking; updateReasoningUI(assistantDiv, reasoningBuffer); scrollToBottom(); }
             const delta = json.message?.content;
             if (delta) { fullResponse += delta; updateMsgText(contentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom(); }
-            else if (json.message?.thinking && !fullResponse) { updateMsgText(contentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom(); }
           } else {
             const delta = json.choices?.[0]?.delta;
+            if (delta?.reasoning_content) {
+              reasoningBuffer += delta.reasoning_content;
+              updateReasoningUI(assistantDiv, reasoningBuffer); scrollToBottom();
+            }
             if (delta?.content) {
               hasContent = true;
               fullResponse += delta.content;
               updateMsgText(contentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom();
-            } else if (delta?.reasoning_content && !hasContent) {
-              reasoningBuffer += delta.reasoning_content;
-              updateMsgText(contentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom();
             }
           }
         } catch {}
       }
     }
-    if (!hasContent && reasoningBuffer) { fullResponse = reasoningBuffer; }
+    closeReasoning(assistantDiv);
     updateMsgText(contentEl, renderMarkdown(fullResponse));
-    state.messages[sessionId].push({ role: 'assistant', content: fullResponse, id: uid() });
+    state.messages[sessionId].push({ role: 'assistant', content: fullResponse, reasoning: reasoningBuffer || undefined, id: uid() });
     assistantDiv.dataset.msgIndex = state.messages[sessionId].length - 1;
     if (!tempMode) IO.saveMessages(sessionId, state.messages[sessionId]);
   } catch (err) {
     if (err.name === 'AbortError') {
+      closeReasoning(assistantDiv);
       updateMsgText(contentEl, renderMarkdown(fullResponse || '（已停止生成）'));
-      if (fullResponse) { state.messages[sessionId].push({ role: 'assistant', content: fullResponse, id: uid() }); assistantDiv.dataset.msgIndex = state.messages[sessionId].length - 1; if (!tempMode) IO.saveMessages(sessionId, state.messages[sessionId]); }
+      if (fullResponse) { state.messages[sessionId].push({ role: 'assistant', content: fullResponse, reasoning: reasoningBuffer || undefined, id: uid() }); assistantDiv.dataset.msgIndex = state.messages[sessionId].length - 1; if (!tempMode) IO.saveMessages(sessionId, state.messages[sessionId]); }
     } else { updateMsgText(contentEl, `<p style="color:#ef4444">⚠️ ${escapeHtml(err.message)}</p>`); toast('发送失败: ' + err.message, 'error'); }
   } finally {
     state.streaming = false; state.abortController = null;
@@ -1666,32 +1692,35 @@ messagesEl.addEventListener('click', async (e) => {
           try {
             const json = JSON.parse(data);
             if (isOllama) {
+              const thinking = json.message?.thinking;
+              if (thinking) { reasoningBuffer += thinking; updateReasoningUI(assistantDiv, reasoningBuffer); scrollToBottom(); }
               const delta = json.message?.content;
               if (delta) { fullResponse += delta; updateMsgText(assistantContentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom(); }
-              else if (json.message?.thinking && !fullResponse) { updateMsgText(assistantContentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom(); }
             } else {
               const delta = json.choices?.[0]?.delta;
+              if (delta?.reasoning_content) {
+                reasoningBuffer += delta.reasoning_content;
+                updateReasoningUI(assistantDiv, reasoningBuffer); scrollToBottom();
+              }
               if (delta?.content) {
                 hasContent = true;
                 fullResponse += delta.content;
                 updateMsgText(assistantContentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom();
-              } else if (delta?.reasoning_content && !hasContent) {
-                reasoningBuffer += delta.reasoning_content;
-                updateMsgText(assistantContentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom();
               }
             }
           } catch {}
         }
       }
-      if (!hasContent && reasoningBuffer) { fullResponse = reasoningBuffer; }
+      closeReasoning(assistantDiv);
       updateMsgText(assistantContentEl, renderMarkdown(fullResponse));
-      msgs.splice(apiUpToIdx + 1, 0, { role: 'assistant', content: fullResponse, id: uid() });
+      msgs.splice(apiUpToIdx + 1, 0, { role: 'assistant', content: fullResponse, reasoning: reasoningBuffer || undefined, id: uid() });
       assistantDiv.dataset.msgIndex = apiUpToIdx + 1;
       IO.saveMessages(sessionId, msgs);
     } catch (err) {
       if (err.name === 'AbortError') {
+        closeReasoning(assistantDiv);
         updateMsgText(assistantContentEl, renderMarkdown(fullResponse || '（已停止生成）'));
-        if (fullResponse) { msgs.splice(apiUpToIdx + 1, 0, { role: 'assistant', content: fullResponse, id: uid() }); assistantDiv.dataset.msgIndex = apiUpToIdx + 1; IO.saveMessages(sessionId, msgs); }
+        if (fullResponse) { msgs.splice(apiUpToIdx + 1, 0, { role: 'assistant', content: fullResponse, reasoning: reasoningBuffer || undefined, id: uid() }); assistantDiv.dataset.msgIndex = apiUpToIdx + 1; IO.saveMessages(sessionId, msgs); }
       } else { updateMsgText(assistantContentEl, `<p style="color:#ef4444">⚠️ ${escapeHtml(err.message)}</p>`); toast('发送失败: ' + err.message, 'error'); }
     } finally {
       state.streaming = false; state.abortController = null;
@@ -1855,32 +1884,35 @@ messagesEl.addEventListener('click', async (e) => {
           try {
             const json = JSON.parse(data);
             if (isOllama) {
+              const thinking = json.message?.thinking;
+              if (thinking) { reasoningBuffer += thinking; updateReasoningUI(assistantDiv, reasoningBuffer); scrollToBottom(); }
               const delta = json.message?.content;
               if (delta) { fullResponse += delta; updateMsgText(assistantContentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom(); }
-              else if (json.message?.thinking && !fullResponse) { updateMsgText(assistantContentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom(); }
             } else {
               const delta = json.choices?.[0]?.delta;
+              if (delta?.reasoning_content) {
+                reasoningBuffer += delta.reasoning_content;
+                updateReasoningUI(assistantDiv, reasoningBuffer); scrollToBottom();
+              }
               if (delta?.content) {
                 hasContent = true;
                 fullResponse += delta.content;
                 updateMsgText(assistantContentEl, renderMarkdown(fullResponse) + '<span class="typing-cursor"></span>'); scrollToBottom();
-              } else if (delta?.reasoning_content && !hasContent) {
-                reasoningBuffer += delta.reasoning_content;
-                updateMsgText(assistantContentEl, '<span style="color:var(--text-muted);font-style:italic">思考中...</span><span class="typing-cursor"></span>'); scrollToBottom();
               }
             }
           } catch {}
         }
       }
-      if (!hasContent && reasoningBuffer) { fullResponse = reasoningBuffer; }
+      closeReasoning(assistantDiv);
       updateMsgText(assistantContentEl, renderMarkdown(fullResponse));
-      msgs.splice(msgIdx + 1, 0, { role: 'assistant', content: fullResponse, id: uid() });
+      msgs.splice(msgIdx + 1, 0, { role: 'assistant', content: fullResponse, reasoning: reasoningBuffer || undefined, id: uid() });
       assistantDiv.dataset.msgIndex = msgIdx + 1;
       IO.saveMessages(sessionId, msgs);
     } catch (err) {
       if (err.name === 'AbortError') {
+        closeReasoning(assistantDiv);
         updateMsgText(assistantContentEl, renderMarkdown(fullResponse || '（已停止生成）'));
-        if (fullResponse) { msgs.splice(msgIdx + 1, 0, { role: 'assistant', content: fullResponse, id: uid() }); assistantDiv.dataset.msgIndex = msgIdx + 1; IO.saveMessages(sessionId, msgs); }
+        if (fullResponse) { msgs.splice(msgIdx + 1, 0, { role: 'assistant', content: fullResponse, reasoning: reasoningBuffer || undefined, id: uid() }); assistantDiv.dataset.msgIndex = msgIdx + 1; IO.saveMessages(sessionId, msgs); }
       } else { updateMsgText(assistantContentEl, `<p style="color:#ef4444">⚠️ ${escapeHtml(err.message)}</p>`); toast('发送失败: ' + err.message, 'error'); }
     } finally {
       state.streaming = false; state.abortController = null;
