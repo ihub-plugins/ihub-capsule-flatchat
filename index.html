@@ -7,15 +7,38 @@
 <style>
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
 :root{
-  --bg-primary:#0d0d0d;--bg-secondary:#171717;--bg-tertiary:#2f2f2f;
-  --bg-input:#2f2f2f;--bg-hover:#212121;
-  --text-primary:#ececec;--text-secondary:#b4b4b4;--text-muted:#8e8e8e;
+  --sidebar-width:260px;
+}
+/* Dark theme (default) */
+[data-theme="dark"],
+:root:not([data-theme]) {
+  --bg-primary:#0a0a0a;--bg-secondary:#141414;--bg-tertiary:#1e1e1e;
+  --bg-input:#1e1e1e;--bg-hover:#1a1a1a;
+  --text-primary:#e8e8e8;--text-secondary:#a0a0a0;--text-muted:#6b6b6b;
   --accent:#f97316;--accent-hover:#ea580c;
   --accent-green:#10a37f;--accent-green-hover:#1a7f64;
-  --border:#2f2f2f;--border-light:#424242;
-  --scrollbar-thumb:#424242;--scrollbar-track:transparent;
-  --sidebar-width:260px;
-  --code-bg:#1a1a2e;
+  --border:#252525;--border-light:#333;
+  --scrollbar-thumb:#3a3a3a;--scrollbar-track:transparent;
+  --code-bg:#111827;--code-header-bg:#0f172a;
+  --overlay-bg:rgba(0,0,0,.7);
+  --shadow-lg:0 8px 32px rgba(0,0,0,.5);
+  --toast-shadow:0 8px 24px rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+/* Light theme */
+[data-theme="light"] {
+  --bg-primary:#ffffff;--bg-secondary:#f7f7f8;--bg-tertiary:#ececf1;
+  --bg-input:#f0f0f0;--bg-hover:#e8e8ed;
+  --text-primary:#1a1a1a;--text-secondary:#4a4a4a;--text-muted:#8e8e8e;
+  --accent:#f97316;--accent-hover:#ea580c;
+  --accent-green:#10a37f;--accent-green-hover:#1a7f64;
+  --border:#e0e0e0;--border-light:#d1d1d6;
+  --scrollbar-thumb:#c0c0c0;--scrollbar-track:transparent;
+  --code-bg:#f6f8fa;--code-header-bg:#e8eaed;
+  --overlay-bg:rgba(0,0,0,.4);
+  --shadow-lg:0 8px 32px rgba(0,0,0,.12);
+  --toast-shadow:0 8px 24px rgba(0,0,0,.1);
+  color-scheme:light;
 }
 html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--bg-primary);color:var(--text-primary);overflow:hidden}
 ::-webkit-scrollbar{width:6px}
@@ -79,7 +102,7 @@ input,textarea,select{font-family:inherit}
 #sidebar.collapsed .sidebar-icon-btn{display:flex}
 
 /* Recent popup */
-.recent-popup{position:absolute;left:calc(100% + 8px);top:0;background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;padding:8px;width:260px;max-height:400px;overflow-y:auto;z-index:30;box-shadow:0 8px 32px rgba(0,0,0,.5);display:none}
+.recent-popup{position:absolute;left:calc(100% + 8px);top:0;background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;padding:8px;width:260px;max-height:400px;overflow-y:auto;z-index:30;box-shadow:var(--shadow-lg);display:none}
 .recent-popup.show{display:block}
 .recent-popup-title{font-size:12px;color:var(--text-muted);padding:4px 8px 8px;font-weight:600}
 .recent-popup-item{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .1s}
@@ -99,7 +122,7 @@ input,textarea,select{font-family:inherit}
 #input-footer span{font-size:11px;color:var(--text-muted)}
 
 #topbar{display:flex;align-items:center;padding:8px 16px;min-height:48px;gap:8px}
-#btn-temp-chat{margin-left:auto}
+#btn-theme{margin-left:auto}
 #menu-toggle{background:none;border:none;color:var(--text-primary);font-size:18px;padding:6px;border-radius:6px;display:none}
 #menu-toggle:hover{background:var(--bg-tertiary)}
 #menu-toggle.hidden{display:none}
@@ -156,9 +179,9 @@ input,textarea,select{font-family:inherit}
 .task-item input[type="checkbox"]{accent-color:var(--accent);width:15px;height:15px;flex-shrink:0}
 .math-display{display:block;text-align:center;margin:16px 0;overflow-x:auto}
 .math-inline{margin:0 2px}
-.code-header{display:flex;justify-content:space-between;align-items:center;background:#16162a;padding:8px 16px;border-radius:10px 10px 0 0;font-size:12px;color:var(--text-muted)}
+.code-header{display:flex;justify-content:space-between;align-items:center;background:var(--code-header-bg);padding:8px 16px;border-radius:10px 10px 0 0;font-size:12px;color:var(--text-muted)}
 .code-header button{background:none;border:none;color:var(--text-muted);font-size:12px;padding:2px 8px;border-radius:4px}
-.code-header button:hover{color:var(--text-primary);background:rgba(255,255,255,.1)}
+.code-header button:hover{color:var(--text-primary);background:var(--bg-tertiary)}
 .message-actions{display:flex;gap:4px;margin-top:8px;opacity:0;transition:opacity .15s}
 .message:hover .message-actions{opacity:1}
 .message-actions button{background:none;border:none;color:var(--text-muted);padding:4px 8px;border-radius:4px;font-size:12px}
@@ -198,7 +221,7 @@ input,textarea,select{font-family:inherit}
 .message-content img:hover{opacity:.9}
 
 /* Image preview overlay */
-#image-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:1000;align-items:center;justify-content:center;cursor:zoom-out}
+#image-overlay{display:none;position:fixed;inset:0;background:var(--overlay-bg);z-index:1000;align-items:center;justify-content:center;cursor:zoom-out}
 #image-overlay.show{display:flex}
 #image-overlay img{max-width:90vw;max-height:90vh;object-fit:contain;border-radius:4px;cursor:default}
 
@@ -211,7 +234,7 @@ input,textarea,select{font-family:inherit}
 .file-chip-size{color:var(--text-muted);flex-shrink:0}
 
 /* File preview modal */
-.file-preview-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s}
+.file-preview-overlay{position:fixed;inset:0;background:var(--overlay-bg);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s}
 .file-preview-overlay.show{opacity:1;pointer-events:auto}
 .file-preview-box{background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;width:90%;max-width:860px;height:85vh;display:flex;flex-direction:column;overflow:hidden}
 .file-preview-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
@@ -238,7 +261,7 @@ input,textarea,select{font-family:inherit}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
 
 /* Modal */
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s}
+.modal-overlay{position:fixed;inset:0;background:var(--overlay-bg);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s}
 .modal-overlay.show{opacity:1;pointer-events:auto}
 .modal{background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:16px;padding:0;width:90%;max-width:560px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden}
 .modal-header{padding:20px 24px 0;display:flex;align-items:center;justify-content:space-between}
@@ -286,14 +309,14 @@ input,textarea,select{font-family:inherit}
 
 /* Toast */
 #toast-container{position:fixed;top:16px;right:16px;z-index:200;display:flex;flex-direction:column;gap:8px}
-.toast{background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;padding:12px 18px;font-size:13px;color:var(--text-primary);animation:slideIn .2s ease;max-width:360px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.toast{background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;padding:12px 18px;font-size:13px;color:var(--text-primary);animation:slideIn .2s ease;max-width:360px;box-shadow:var(--toast-shadow)}
 .toast.success{border-color:var(--accent-green)}
 .toast.error{border-color:#ef4444}
 @keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
 
-.model-dropdown{position:absolute;bottom:100%;right:0;background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;padding:6px;z-index:50;min-width:220px;max-height:320px;overflow-y:auto;display:none;margin-bottom:8px;box-shadow:0 -8px 32px rgba(0,0,0,.5)}
+.model-dropdown{position:absolute;bottom:100%;right:0;background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:12px;padding:6px;z-index:50;min-width:220px;max-height:320px;overflow-y:auto;display:none;margin-bottom:8px;box-shadow:var(--shadow-lg)}
 .model-dropdown.show{display:block}
-#main.welcome-mode .model-dropdown{bottom:auto;top:100%;margin-bottom:0;margin-top:8px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+#main.welcome-mode .model-dropdown{bottom:auto;top:100%;margin-bottom:0;margin-top:8px;box-shadow:var(--shadow-lg)}
 .model-option{padding:8px 14px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--text-secondary)}
 .model-option:hover{background:var(--bg-tertiary);color:var(--text-primary)}
 .model-option.active{color:var(--accent-green)}
@@ -309,9 +332,20 @@ input,textarea,select{font-family:inherit}
 
 @media(max-width:768px){
   #sidebar{position:absolute;height:100%;z-index:20}
-  #sidebar:not(.collapsed){box-shadow:4px 0 24px rgba(0,0,0,.6)}
+  #sidebar:not(.collapsed){box-shadow:4px 0 24px var(--overlay-bg)}
 }
+/* Theme toggle */
+#btn-theme{position:relative;width:32px;height:32px;overflow:hidden}
+#btn-theme .icon-sun,#btn-theme .icon-moon{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transition:transform .3s ease,opacity .3s ease}
+[data-theme="light"] #btn-theme .icon-moon{transform:rotate(90deg) scale(0);opacity:0}
+[data-theme="light"] #btn-theme .icon-sun{transform:rotate(0) scale(1);opacity:1}
+:root:not([data-theme="light"]) #btn-theme .icon-sun,[data-theme="dark"] #btn-theme .icon-sun{transform:rotate(-90deg) scale(0);opacity:0}
+:root:not([data-theme="light"]) #btn-theme .icon-moon,[data-theme="dark"] #btn-theme .icon-moon{transform:rotate(0) scale(1);opacity:1}
 </style>
+<script>
+// Apply theme immediately to prevent flash
+(function(){var t=localStorage.getItem('abyss_theme');if(!t)t=window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)})();
+</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
@@ -320,29 +354,29 @@ input,textarea,select{font-family:inherit}
 <div id="app">
   <div id="sidebar">
     <div class="sidebar-header">
-      <div class="expand-area" id="sidebar-expand" title="展开侧栏">
+      <div class="expand-area" id="sidebar-expand" data-i18n-title="expandSidebar" title="展开侧栏">
         <span class="logo-icon" style="font-size:20px;line-height:1">🌀</span>
         <svg class="expand-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
       </div>
-      <button class="toggle-btn" id="sidebar-close" title="收起侧栏">
+      <button class="toggle-btn" id="sidebar-close" data-i18n-title="collapseSidebar" title="收起侧栏">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
       </button>
     </div>
     <button class="new-chat-btn" id="new-chat-btn">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-      <span>新聊天</span>
+      <span data-i18n="newChat">新聊天</span>
     </button>
     <div class="recent-wrap">
-      <button class="sidebar-icon-btn" id="btn-recent-collapsed" title="最近聊天">
+      <button class="sidebar-icon-btn" id="btn-recent-collapsed" data-i18n-title="recentChats" title="最近聊天">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
       </button>
       <div class="recent-popup" id="recent-popup"></div>
     </div>
     <div id="chat-list"></div>
     <div class="sidebar-footer">
-      <button class="sidebar-footer-btn" id="btn-settings" title="设置">
+      <button class="sidebar-footer-btn" id="btn-settings" data-i18n-title="settings" title="设置">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>设置</span>
+        <span data-i18n="settings">设置</span>
       </button>
     </div>
   </div>
@@ -353,7 +387,14 @@ input,textarea,select{font-family:inherit}
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
       </button>
       <span id="storage-badge" class="privacy"><span class="dot"></span>隐私模式</span>
-      <button id="btn-temp-chat" class="topbar-btn" title="临时聊天">
+      <button id="btn-theme" class="topbar-btn" data-i18n-title="switchTheme" title="切换主题">
+        <span class="icon-sun"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></span>
+        <span class="icon-moon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span>
+      </button>
+      <button id="btn-lang" class="topbar-btn" data-i18n-title="switchLang" title="切换语言" style="font-size:13px;width:auto;padding:4px 10px;font-weight:500">
+        <span id="lang-label">中/En</span>
+      </button>
+      <button id="btn-temp-chat" class="topbar-btn" data-i18n-title="tempChat" title="临时聊天">
         <svg class="icon-temp" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <svg class="icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
@@ -365,15 +406,15 @@ input,textarea,select{font-family:inherit}
       <div id="input-wrapper">
         <div id="temp-chat-hint" style="display:none;background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.3);border-radius:12px;padding:12px 20px;margin-bottom:12px;font-size:14px;color:var(--accent);max-width:480px;text-align:center">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:4px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          临时聊天模式 — 对话不会被保存，关闭页面后消失
+          <span id="temp-chat-hint-text" data-i18n="tempChatHint">临时聊天模式 — 对话不会被保存，关闭页面后消失</span>
         </div>
-        <h2 id="welcome-title">有什么可以帮忙的？</h2>
+        <h2 id="welcome-title" data-i18n="welcomeTitle">有什么可以帮忙的？</h2>
         <div id="input-box">
-          <button class="input-action-btn" title="上传图片" id="btn-attach">
+          <button class="input-action-btn" data-i18n-title="uploadImage" title="上传图片" id="btn-attach">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
           <div id="input-content">
-            <textarea id="chat-input" rows="1" placeholder="有问题，尽管问"></textarea>
+            <textarea id="chat-input" rows="1" data-i18n-placeholder="inputPlaceholder" placeholder="有问题，尽管问"></textarea>
             <div id="image-preview" style="display:none"></div>
             <input type="file" id="file-input" accept="image/*,.txt,.md,.json,.csv,.js,.ts,.py,.java,.c,.cpp,.h,.go,.rs,.rb,.php,.html,.css,.yaml,.yml,.xml,.sql,.sh,.log" multiple style="display:none">
           </div>
@@ -381,21 +422,21 @@ input,textarea,select{font-family:inherit}
             <div id="model-selector" style="position:relative">
               <button id="topbar-model">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                <span id="model-name">选择模型</span>
+                <span id="model-name" data-i18n="selectModel">选择模型</span>
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <div id="model-dropdown" class="model-dropdown"></div>
             </div>
-            <button id="send-btn" title="发送 (Enter)">
+            <button id="send-btn" data-i18n-title="sendBtn" title="发送 (Enter)">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
             </button>
-            <button id="stop-btn" title="停止生成">
+            <button id="stop-btn" data-i18n-title="stopBtn" title="停止生成">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
             </button>
           </div>
         </div>
       </div>
-      <div id="input-footer"><span>AbyssChat · 本地优先 · 数据不离开你的设备</span></div>
+      <div id="input-footer"><span data-i18n="footerText">AbyssChat · 本地优先 · 数据不离开你的设备</span></div>
     </div>
   </div>
 </div>
@@ -404,90 +445,90 @@ input,textarea,select{font-family:inherit}
 <div id="settings-modal" class="modal-overlay">
   <div class="modal">
     <div class="modal-header">
-      <h3>设置</h3>
+      <h3 data-i18n="settingsTitle">设置</h3>
       <button class="modal-close" id="settings-close">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="settings-tabs">
-      <button class="settings-tab active" data-tab="api">API 配置</button>
-      <button class="settings-tab" data-tab="storage">数据存储</button>
+      <button class="settings-tab active" data-tab="api" data-i18n="tabApi">API 配置</button>
+      <button class="settings-tab" data-tab="storage" data-i18n="tabStorage">数据存储</button>
     </div>
     <div class="modal-body">
       <!-- API Tab -->
       <div class="tab-panel active" id="tab-api">
-        <label>API 格式</label>
+        <label data-i18n="apiFormat">API 格式</label>
         <div style="display:flex;gap:8px;margin-top:6px">
           <button class="btn btn-sm api-format-btn active" data-format="ollama">Ollama</button>
           <button class="btn btn-sm api-format-btn" data-format="openai">OpenAI</button>
         </div>
-        <label id="cfg-endpoint-label">Ollama 端点</label>
+        <label id="cfg-endpoint-label" data-i18n="ollamaEndpoint">Ollama 端点</label>
         <input id="cfg-endpoint" placeholder="http://127.0.0.1:11434/api/chat">
-        <label id="cfg-apikey-label" style="display:none">API Key</label>
+        <label id="cfg-apikey-label" style="display:none" data-i18n="apiKey">API Key</label>
         <input id="cfg-apikey" type="password" placeholder="sk-..." style="display:none">
-        <label>默认模型</label>
+        <label data-i18n="defaultModel">默认模型</label>
         <div style="display:flex;gap:8px;margin-top:6px">
-          <input id="cfg-model" placeholder="输入或加载模型" style="flex:1">
-          <button class="btn btn-secondary btn-sm" id="cfg-load-models" style="white-space:nowrap">加载模型</button>
+          <input id="cfg-model" data-i18n-placeholder="modelPlaceholder" placeholder="输入或加载模型" style="flex:1">
+          <button class="btn btn-secondary btn-sm" id="cfg-load-models" style="white-space:nowrap" data-i18n="loadModels">加载模型</button>
         </div>
         <div id="cfg-model-list" style="max-height:120px;overflow-y:auto;margin-top:6px;display:none"></div>
-        <label>系统提示词</label>
-        <textarea id="cfg-system" placeholder="你是一个有帮助的 AI 助手。"></textarea>
-        <label>温度 (0-2)</label>
+        <label data-i18n="systemPrompt">系统提示词</label>
+        <textarea id="cfg-system" data-i18n-placeholder="systemPromptPlaceholder" placeholder="你是一个有帮助的 AI 助手。"></textarea>
+        <label data-i18n="temperature">温度 (0-2)</label>
         <input id="cfg-temperature" type="number" min="0" max="2" step="0.1" value="0.7">
-        <label>最大 Tokens</label>
+        <label data-i18n="maxTokens">最大 Tokens</label>
         <input id="cfg-maxtokens" type="number" min="1" max="262144" value="8192">
         <label class="checkbox-label">
-          <span>模型生成标题</span>
+          <span data-i18n="autoTitle">模型生成标题</span>
           <input id="cfg-auto-title" type="checkbox">
         </label>
       </div>
       <!-- Storage Tab -->
       <div class="tab-panel" id="tab-storage">
-        <label>数据存储模式</label>
+        <label data-i18n="storageMode">数据存储模式</label>
         <div class="storage-mode">
           <div class="storage-option selected" data-mode="privacy">
             <input type="radio" name="storage" value="privacy" checked>
             <div class="storage-option-info">
-              <div class="storage-option-title">隐私模式</div>
-               <div class="storage-option-desc">不保存任何数据到浏览器，关闭页面后所有内容消失。</div>
+              <div class="storage-option-title" data-i18n="storageModePrivacy">隐私模式</div>
+               <div class="storage-option-desc" data-i18n="storageModePrivacyDesc">不保存任何数据到浏览器，关闭页面后所有内容消失。</div>
             </div>
           </div>
           <div class="storage-option" data-mode="cache">
             <input type="radio" name="storage" value="cache">
             <div class="storage-option-info">
-              <div class="storage-option-title">浏览器缓存模式</div>
-              <div class="storage-option-desc">保存配置和聊天记录到浏览器本地存储。关闭页面后数据保留，可随时清空。</div>
+              <div class="storage-option-title" data-i18n="storageModeCache">浏览器缓存模式</div>
+              <div class="storage-option-desc" data-i18n="storageModeCacheDesc">保存配置和聊天记录到浏览器本地存储。关闭页面后数据保留，可随时清空。</div>
             </div>
           </div>
           <div class="storage-option" data-mode="workspace">
             <input type="radio" name="storage" value="workspace">
             <div class="storage-option-info">
-              <div class="storage-option-title">工作空间模式</div>
-              <div class="storage-option-desc">绑定本地文件夹，所有数据实时同步到磁盘。支持跨设备使用。</div>
+              <div class="storage-option-title" data-i18n="storageModeWorkspace">工作空间模式</div>
+              <div class="storage-option-desc" data-i18n="storageModeWorkspaceDesc">绑定本地文件夹，所有数据实时同步到磁盘。支持跨设备使用。</div>
             </div>
           </div>
           <div class="storage-option" data-mode="server">
             <input type="radio" name="storage" value="server">
             <div class="storage-option-info">
-              <div class="storage-option-title">服务器模式</div>
-              <div class="storage-option-desc">储存到远程服务器，支持跨设备同步。</div>
+              <div class="storage-option-title" data-i18n="storageModeServer">服务器模式</div>
+              <div class="storage-option-desc" data-i18n="storageModeServerDesc">储存到远程服务器，支持跨设备同步。</div>
             </div>
           </div>
         </div>
         <div id="server-config" style="display:none;margin-top:12px">
-          <label>服务器地址</label>
-          <input id="cfg-server-url" placeholder="自动检测中..." style="font-family:monospace;font-size:13px">
-          <label>访问令牌</label>
-          <input id="cfg-server-token" type="password" placeholder="Bearer Token，留空则不鉴权">
-          <button class="btn btn-secondary btn-sm" id="btn-detect-url" style="margin-top:8px">重新检测地址</button>
+          <label data-i18n="serverAddress">服务器地址</label>
+          <input id="cfg-server-url" data-i18n-placeholder="serverAddressPlaceholder" placeholder="自动检测中..." style="font-family:monospace;font-size:13px">
+          <label data-i18n="accessToken">访问令牌</label>
+          <input id="cfg-server-token" type="password" data-i18n-placeholder="accessTokenPlaceholder" placeholder="Bearer Token，留空则不鉴权">
+          <button class="btn btn-secondary btn-sm" id="btn-detect-url" style="margin-top:8px" data-i18n="redetectUrl">重新检测地址</button>
         </div>
         <div class="storage-actions" id="storage-actions"></div>
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-secondary" id="settings-cancel">取消</button>
-      <button class="btn btn-primary" id="settings-save">保存</button>
+      <button class="btn btn-secondary" id="settings-cancel" data-i18n="cancel">取消</button>
+      <button class="btn btn-primary" id="settings-save" data-i18n="save">保存</button>
     </div>
   </div>
 </div>
@@ -521,6 +562,193 @@ const state = {
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
+
+// ==================== i18n ====================
+const I18N = {
+  'zh-CN': {
+    expandSidebar: '展开侧栏', collapseSidebar: '收起侧栏', newChat: '新聊天',
+    recentChats: '最近聊天', noRecentChats: '暂无最近聊天', settings: '设置',
+    privacyMode: '隐私模式', switchTheme: '切换主题', switchLang: '切换语言',
+    tempChat: '临时聊天', closeTempChat: '关闭临时聊天',
+    tempChatHint: '临时聊天模式 — 对话不会被保存，关闭页面后消失',
+    welcomeTitle: '有什么可以帮忙的？', uploadImage: '上传图片',
+    inputPlaceholder: '有问题，尽管问', selectModel: '选择模型',
+    sendBtn: '发送 (Enter)', stopBtn: '停止生成',
+    footerText: 'AbyssChat · 本地优先 · 数据不离开你的设备',
+    settingsTitle: '设置', tabApi: 'API 配置', tabStorage: '数据存储',
+    apiFormat: 'API 格式', ollamaEndpoint: 'Ollama 端点',
+    openaiEndpoint: 'LM Studio / OpenAI 端点', apiKey: 'API Key',
+    defaultModel: '默认模型', modelPlaceholder: '输入或加载模型',
+    loadModels: '加载模型', systemPrompt: '系统提示词',
+    systemPromptPlaceholder: '你是一个有帮助的 AI 助手。',
+    temperature: '温度 (0-2)', maxTokens: '最大 Tokens',
+    autoTitle: '模型生成标题', storageMode: '数据存储模式',
+    storageModePrivacy: '隐私模式',
+    storageModePrivacyDesc: '不保存任何数据到浏览器，关闭页面后所有内容消失。',
+    storageModeCache: '浏览器缓存模式',
+    storageModeCacheDesc: '保存配置和聊天记录到浏览器本地存储。关闭页面后数据保留，可随时清空。',
+    storageModeWorkspace: '工作空间模式',
+    storageModeWorkspaceDesc: '绑定本地文件夹，所有数据实时同步到磁盘。支持跨设备使用。',
+    storageModeServer: '服务器模式',
+    storageModeServerDesc: '储存到远程服务器，支持跨设备同步。',
+    serverAddress: '服务器地址', serverAddressPlaceholder: '自动检测中...',
+    accessToken: '访问令牌', accessTokenPlaceholder: 'Bearer Token，留空则不鉴权',
+    redetectUrl: '重新检测地址', cancel: '取消', save: '保存',
+    // JS dynamic strings
+    newConversation: '新对话', rename: '重命名', delete: '删除',
+    renamePrompt: '重命名对话:', copy: '复制', copiedToClipboard: '已复制到剪贴板',
+    thinking: '思考过程', resend: '重新发送', edit: '编辑',
+    createBranch: '创建分支', branchChat: '分支对话', branchCreated: '已创建分支对话',
+    deleteImage: '删除图片', deleteFile: '删除文件',
+    cancelEdit: '取消', saveAndResend: '保存并重新发送',
+    contentEmpty: '内容不能为空',
+    imageTooBig: '图片不能超过 20MB', fileTooBig: '文本文件不能超过 500KB',
+    unsupportedFormat: '不支持的文件格式: ',
+    fileLabel: '文件: ',
+    configureApi: '请先配置 API 设置',
+    apiError: 'API 错误', stoppedGenerating: '（已停止生成）',
+    sendFailed: '发送失败: ',
+    serverError: '服务器错误', tokenInvalid: 'Token 无效',
+    configureEndpoint: '请先配置 API 端点',
+    loading: '加载中...', ollamaError: 'Ollama 响应错误: ',
+    apiResponseError: 'API 响应错误: ',
+    modelsLoaded: '已加载 {n} 个模型',
+    modelsLoadFailed: '加载模型失败: ',
+    corsHint: '（请检查模型服务器是否正常运行以及是否启用 CORS）',
+    clearAllChats: '清空所有聊天记录',
+    clearAllChatsConfirm: '确定要清空所有聊天记录吗？此操作不可恢复。',
+    chatsCleared: '聊天记录已清空',
+    switchFolder: '切换文件夹', selectFolder: '选择文件夹',
+    unbind: '解绑', current: '当前: ',
+    testConnection: '测试连接', statusCode: '状态码 ',
+    serverConnected: '服务器连接成功', connectionFailed: '连接失败: ',
+    fsNotSupported: '当前浏览器不支持 File System Access API',
+    workspaceBound: '工作空间已绑定: ', bindFailed: '绑定失败: ',
+    workspaceUnbound: '工作空间已解绑',
+    loadingModels: '加载模型中...', noModels: '没有可用模型，请检查配置',
+    storageBadgePrivacy: '隐私模式', storageBadgeCache: '浏览器缓存',
+    storageBadgeWorkspace: '工作空间', storageBadgeServer: '服务器模式',
+    urlSet: '地址已设置为: ',
+    selectWorkspaceFirst: '请先选择工作空间文件夹',
+    enterServerUrl: '请输入服务器地址',
+    settingsSaved: '设置已保存',
+    authRequired: '需要授权',
+    authDesc: '工作空间模式需要访问本地文件夹',
+    authLastUsed: '（上次使用：',
+    authSelectPrompt: '。请点击下方按钮选择文件夹以完成授权。',
+    authLater: '稍后再说',
+    titlePromptUser: '用户：', titlePromptAssistant: '\n助手：',
+    titlePromptInstruction: '给下列对话生成一个15字以内的标题，直接给出标题，不要其他说明，不要有格式，不要有备选：\n\n',
+  },
+  'en': {
+    expandSidebar: 'Expand sidebar', collapseSidebar: 'Collapse sidebar', newChat: 'New Chat',
+    recentChats: 'Recent Chats', noRecentChats: 'No recent chats', settings: 'Settings',
+    privacyMode: 'Privacy Mode', switchTheme: 'Switch theme', switchLang: 'Switch language',
+    tempChat: 'Temp Chat', closeTempChat: 'Close Temp Chat',
+    tempChatHint: 'Temp chat mode — conversations are not saved and will disappear when the page is closed',
+    welcomeTitle: 'How can I help you?', uploadImage: 'Upload image',
+    inputPlaceholder: 'Ask me anything', selectModel: 'Select model',
+    sendBtn: 'Send (Enter)', stopBtn: 'Stop generating',
+    footerText: 'AbyssChat · Local first · Your data never leaves your device',
+    settingsTitle: 'Settings', tabApi: 'API Config', tabStorage: 'Data Storage',
+    apiFormat: 'API Format', ollamaEndpoint: 'Ollama Endpoint',
+    openaiEndpoint: 'LM Studio / OpenAI Endpoint', apiKey: 'API Key',
+    defaultModel: 'Default Model', modelPlaceholder: 'Type or load models',
+    loadModels: 'Load Models', systemPrompt: 'System Prompt',
+    systemPromptPlaceholder: 'You are a helpful AI assistant.',
+    temperature: 'Temperature (0-2)', maxTokens: 'Max Tokens',
+    autoTitle: 'Auto-generate title', storageMode: 'Data Storage Mode',
+    storageModePrivacy: 'Privacy Mode',
+    storageModePrivacyDesc: 'No data is saved to the browser. All content disappears when the page is closed.',
+    storageModeCache: 'Browser Cache Mode',
+    storageModeCacheDesc: 'Save config and chat history to browser local storage. Data persists after closing.',
+    storageModeWorkspace: 'Workspace Mode',
+    storageModeWorkspaceDesc: 'Bind to a local folder, all data syncs to disk in real time. Supports cross-device use.',
+    storageModeServer: 'Server Mode',
+    storageModeServerDesc: 'Store on a remote server, supports cross-device sync.',
+    serverAddress: 'Server Address', serverAddressPlaceholder: 'Auto-detecting...',
+    accessToken: 'Access Token', accessTokenPlaceholder: 'Bearer Token, leave empty for no auth',
+    redetectUrl: 'Re-detect URL', cancel: 'Cancel', save: 'Save',
+    newConversation: 'New Chat', rename: 'Rename', delete: 'Delete',
+    renamePrompt: 'Rename chat:', copy: 'Copy', copiedToClipboard: 'Copied to clipboard',
+    thinking: 'Thinking', resend: 'Resend', edit: 'Edit',
+    createBranch: 'Create Branch', branchChat: 'Branch Chat', branchCreated: 'Branch created',
+    deleteImage: 'Delete image', deleteFile: 'Delete file',
+    cancelEdit: 'Cancel', saveAndResend: 'Save & Resend',
+    contentEmpty: 'Content cannot be empty',
+    imageTooBig: 'Image cannot exceed 20MB', fileTooBig: 'Text file cannot exceed 500KB',
+    unsupportedFormat: 'Unsupported file format: ',
+    fileLabel: 'File: ',
+    configureApi: 'Please configure API settings first',
+    apiError: 'API Error', stoppedGenerating: '(Stopped generating)',
+    sendFailed: 'Send failed: ',
+    serverError: 'Server error', tokenInvalid: 'Token invalid',
+    configureEndpoint: 'Please configure API endpoint first',
+    loading: 'Loading...', ollamaError: 'Ollama error: ',
+    apiResponseError: 'API error: ',
+    modelsLoaded: 'Loaded {n} models',
+    modelsLoadFailed: 'Failed to load models: ',
+    corsHint: ' (Please check if the model server is running and CORS is enabled)',
+    clearAllChats: 'Clear All Chats',
+    clearAllChatsConfirm: 'Are you sure you want to clear all chat history? This cannot be undone.',
+    chatsCleared: 'Chat history cleared',
+    switchFolder: 'Switch Folder', selectFolder: 'Select Folder',
+    unbind: 'Unbind', current: 'Current: ',
+    testConnection: 'Test Connection', statusCode: 'Status code ',
+    serverConnected: 'Server connected successfully', connectionFailed: 'Connection failed: ',
+    fsNotSupported: 'File System Access API is not supported in this browser',
+    workspaceBound: 'Workspace bound: ', bindFailed: 'Bind failed: ',
+    workspaceUnbound: 'Workspace unbound',
+    loadingModels: 'Loading models...', noModels: 'No models available, check config',
+    storageBadgePrivacy: 'Privacy', storageBadgeCache: 'Browser Cache',
+    storageBadgeWorkspace: 'Workspace', storageBadgeServer: 'Server',
+    urlSet: 'URL set to: ',
+    selectWorkspaceFirst: 'Please select a workspace folder first',
+    enterServerUrl: 'Please enter server address',
+    settingsSaved: 'Settings saved',
+    authRequired: 'Authorization Required',
+    authDesc: 'Workspace mode requires access to a local folder',
+    authLastUsed: ' (last used: ',
+    authSelectPrompt: '. Please click the button below to select a folder.',
+    authLater: 'Later',
+    titlePromptUser: 'User: ', titlePromptAssistant: '\nAssistant: ',
+    titlePromptInstruction: 'Generate a title of no more than 8 words for the following conversation. Give the title directly with no extra explanation, no formatting, no alternatives:\n\n',
+  }
+};
+
+let currentLang = localStorage.getItem('abyss_lang') || (navigator.language.startsWith('zh') ? 'zh-CN' : 'en');
+function T(key) { return (I18N[currentLang] && I18N[currentLang][key]) || I18N['en'][key] || key; }
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem('abyss_lang', lang);
+  document.documentElement.lang = lang === 'zh-CN' ? 'zh-CN' : 'en';
+  updateLangLabel();
+  applyLanguage();
+}
+function toggleLang() { setLang(currentLang === 'zh-CN' ? 'en' : 'zh-CN'); }
+function updateLangLabel() {
+  const lbl = document.getElementById('lang-label');
+  if (lbl) lbl.textContent = currentLang === 'zh-CN' ? 'EN' : '中';
+}
+function applyLanguage() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    el.textContent = T(key);
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => {
+    el.title = T(el.dataset.i18nTitle);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    el.placeholder = T(el.dataset.i18nPlaceholder);
+  });
+  // Update dynamic elements
+  if (typeof updateStorageBadge === 'function') updateStorageBadge();
+  if (typeof updateModelDisplay === 'function') updateModelDisplay();
+  const tempBtn = document.getElementById('btn-temp-chat');
+  if (tempBtn) tempBtn.title = state.tempChat ? T('closeTempChat') : T('tempChat');
+  const hint = document.getElementById('temp-chat-hint-text');
+  if (hint) hint.textContent = T('tempChatHint');
+}
 
 const sidebar = $('#sidebar');
 const chatList = $('#chat-list');
@@ -600,7 +828,7 @@ const ServerIO = {
     if (this.token) headers['Authorization'] = 'Bearer ' + this.token;
     const url = this.baseURL.replace(/\/+$/, '') + path;
     const resp = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
-    if (!resp.ok) throw new Error('服务器错误 ' + resp.status + (resp.status === 401 ? ' (Token 无效)' : ''));
+    if (!resp.ok) throw new Error(T('serverError') + ' ' + resp.status + (resp.status === 401 ? ' (' + T('tokenInvalid') + ')' : ''));
     return resp.json();
   },
   async loadConfig() { try { return await this._fetch('GET', '/config'); } catch { return {}; } },
@@ -696,7 +924,7 @@ function renderMarkdown(text) {
     const id = 'code-' + uid();
     const codeText = typeof code === 'object' ? code.text : code;
     const codeLang = typeof code === 'object' ? code.lang : lang;
-    return `<div class="code-header"><span>${codeLang || 'code'}</span><button onclick="copyCode('${id}')">复制</button></div><pre id="${id}"><code>${escapeHtml(codeText.trim())}</code></pre>`;
+    return `<div class="code-header"><span>${codeLang || 'code'}</span><button onclick="copyCode('${id}')">${T('copy')}</button></div><pre id="${id}"><code>${escapeHtml(codeText.trim())}</code></pre>`;
   };
 
   let html = marked.parse(safeText, { renderer, breaks: true });
@@ -730,13 +958,13 @@ function renderMarkdown(text) {
 }
 window.copyCode = function(id) {
   const el = document.getElementById(id);
-  if (el) { navigator.clipboard.writeText(el.textContent); toast('已复制到剪贴板', 'success'); }
+  if (el) { navigator.clipboard.writeText(el.textContent); toast(T('copiedToClipboard'), 'success'); }
 };
 
 // ==================== Session Management ====================
 function createSession(title) {
   const id = uid();
-  const session = { id, title: title || '新对话', createdAt: Date.now(), updatedAt: Date.now() };
+  const session = { id, title: title || T('newConversation'), createdAt: Date.now(), updatedAt: Date.now() };
   state.sessions.unshift(session);
   state.messages[id] = [];
   if (!state.tempChat) IO.saveSessions(state.sessions);
@@ -777,14 +1005,14 @@ function renderChatList() {
     div.className = 'chat-item' + (s.id === state.currentSessionId ? ' active' : '');
     div.innerHTML = `<span class="chat-item-title">${escapeHtml(s.title)}</span>
       <span class="chat-item-actions">
-        <button data-action="rename" title="重命名"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>
-        <button data-action="delete" title="删除"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+        <button data-action="rename" data-i18n-title="rename" title="重命名"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>
+        <button data-action="delete" data-i18n-title="delete" title="删除"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
       </span>`;
     div.addEventListener('click', (e) => {
       if (e.target.closest('[data-action]')) {
         const action = e.target.closest('[data-action]').dataset.action;
         if (action === 'delete') deleteSession(s.id);
-        else if (action === 'rename') { const t = prompt('重命名对话:', s.title); if (t && t.trim()) renameSession(s.id, t.trim()); }
+        else if (action === 'rename') { const t = prompt(T('renamePrompt'), s.title); if (t && t.trim()) renameSession(s.id, t.trim()); }
         return;
       }
       switchSession(s.id);
@@ -813,14 +1041,14 @@ function appendMessageEl(role, content, animate = false, images = null, files = 
     : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>';
   const imgHtml = (images && images.length) ? renderMessageImages(images) : '';
   const fileHtml = (files && files.length) ? renderFileChips(files) : '';
-  const reasoningHtml = reasoning ? `<details class="message-reasoning"><summary>思考过程</summary><div class="reasoning-content">${renderMarkdown(reasoning)}</div></details>` : '';
+  const reasoningHtml = reasoning ? `<details class="message-reasoning"><summary>${T('thinking')}</summary><div class="reasoning-content">${renderMarkdown(reasoning)}</div></details>` : '';
   const textHtml = role === 'assistant' ? `<div class="message-text">${renderMarkdown(content)}</div>` : (content ? `<div class="message-text"><p>${escapeHtml(content)}</p></div>` : '');
   const actionsHtml = `<div class="message-actions">
-    <button data-action="resend" title="重新发送"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
-    ${role === 'user' ? '<button data-action="edit" title="编辑"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>' : ''}
-    <button data-action="copy" title="复制"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
-    ${role === 'assistant' ? '<button data-action="branch" title="创建分支"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>' : ''}
-    <button data-action="delete" title="删除"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+    <button data-action="resend" data-i18n-title="resend" title="重新发送"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+    ${role === 'user' ? '<button data-action="edit" data-i18n-title="edit" title="编辑"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>' : ''}
+    <button data-action="copy" data-i18n-title="copy" title="复制"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+    ${role === 'assistant' ? '<button data-action="branch" data-i18n-title="createBranch" title="创建分支"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>' : ''}
+    <button data-action="delete" data-i18n-title="delete" title="删除"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
   </div>`;
   div.innerHTML = `<div class="message-avatar ${avatarClass}">${avatarSvg}</div><div class="message-content">${imgHtml}${fileHtml}${reasoningHtml}${textHtml}${actionsHtml}</div>`;
   messagesEl.appendChild(div);
@@ -841,7 +1069,7 @@ function updateReasoningUI(assistantDiv, text) {
   if (!details) {
     details = document.createElement('details');
     details.className = 'message-reasoning';
-    details.innerHTML = '<summary>思考过程</summary><div class="reasoning-content"></div>';
+    details.innerHTML = '<summary>' + T('thinking') + '</summary><div class="reasoning-content"></div>';
     const textEl = contentEl.querySelector('.message-text');
     contentEl.insertBefore(details, textEl);
   }
@@ -955,20 +1183,20 @@ const TEXT_EXTS = /\.(txt|md|json|csv|js|ts|py|java|c|cpp|h|go|rs|rb|php|html|cs
 async function handleFiles(files) {
   for (const file of files) {
     if (file.type.startsWith('image/')) {
-      if (file.size > 20 * 1024 * 1024) { toast('图片不能超过 20MB', 'error'); continue; }
+      if (file.size > 20 * 1024 * 1024) { toast(T('imageTooBig'), 'error'); continue; }
       try {
         let dataUrl = await readFileAsDataURL(file);
         dataUrl = await convertToJpeg(dataUrl);
         state.pendingImages.push({ dataUrl, name: file.name });
       } catch {}
     } else if (TEXT_EXTS.test(file.name)) {
-      if (file.size > 500 * 1024) { toast('文本文件不能超过 500KB', 'error'); continue; }
+      if (file.size > 500 * 1024) { toast(T('fileTooBig'), 'error'); continue; }
       try {
         const text = await readFileAsText(file);
         state.pendingFiles.push({ name: file.name, content: text, size: file.size });
       } catch {}
     } else {
-      toast('不支持的文件格式: ' + file.name, 'error');
+      toast(T('unsupportedFormat') + file.name, 'error');
     }
   }
   renderImagePreview();
@@ -1010,7 +1238,7 @@ function renderFilePreview() {
 
 function formatFileContent(files) {
   if (!files || !files.length) return '';
-  return '\n\n---\n' + files.map(f => `[文件: ${f.name}]\n\`\`\`\n${f.content}\n\`\`\``).join('\n\n');
+  return '\n\n---\n' + files.map(f => `[${T('fileLabel')}${f.name}]\n\`\`\`\n${f.content}\n\`\`\``).join('\n\n');
 }
 
 // ==================== Chat Logic ====================
@@ -1026,7 +1254,7 @@ function getChatEndpoint(cfg) {
 async function sendMessage(text, { skipUserMessage = false } = {}) {
   if (state.streaming || (!text.trim() && state.pendingImages.length === 0 && state.pendingFiles.length === 0)) return;
   const config = state.config;
-  if (!config.endpoint) { toast('请先配置 API 设置', 'error'); openSettings(); return; }
+  if (!config.endpoint) { toast(T('configureApi'), 'error'); openSettings(); return; }
 
 const images = [...state.pendingImages];
 const files = [...state.pendingFiles];
@@ -1040,7 +1268,7 @@ renderFilePreview();
 
   let sessionId = state.currentSessionId;
   if (!sessionId) {
-    sessionId = createSession('新对话').id;
+    sessionId = createSession(T('newConversation')).id;
     if (tempMode) state._tempSessionId = sessionId;
   }
   const session = state.sessions.find(s => s.id === sessionId);
@@ -1051,8 +1279,8 @@ renderFilePreview();
     if (!state.messages[sessionId]) state.messages[sessionId] = [];
     state.messages[sessionId].push(userMsg);
     if (!tempMode) IO.saveMessages(sessionId, state.messages[sessionId]);
-    if (!tempMode && session && session.title === '新对话' && !state.config.generateTitle) {
-      session.title = cleanTitle(text.trim()) || '新对话';
+    if (!tempMode && session && session.title === T('newConversation') && !state.config.generateTitle) {
+      session.title = cleanTitle(text.trim()) || T('newConversation');
       if (!tempMode) IO.saveSessions(state.sessions);
       renderChatList();
     }
@@ -1114,7 +1342,7 @@ renderFilePreview();
       : { model: config.model, messages: apiMessages, temperature: config.temperature, max_tokens: config.maxTokens, stream: true };
 
     const resp = await fetch(getChatEndpoint(config), { method: 'POST', headers, body: JSON.stringify(body), signal: state.abortController.signal, mode: 'cors' });
-    if (!resp.ok) throw new Error(`API 错误 ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
+    if (!resp.ok) throw new Error(T('apiError') + ` ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
 
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
@@ -1160,13 +1388,13 @@ renderFilePreview();
   } catch (err) {
     if (err.name === 'AbortError') {
       closeReasoning(assistantDiv);
-      updateMsgText(contentEl, renderMarkdown(fullResponse || '（已停止生成）'));
+      updateMsgText(contentEl, renderMarkdown(fullResponse || T('stoppedGenerating')));
       if (fullResponse) { state.messages[sessionId].push({ role: 'assistant', content: fullResponse, reasoning: reasoningBuffer || undefined, id: uid() }); assistantDiv.dataset.msgIndex = state.messages[sessionId].length - 1; if (!tempMode) IO.saveMessages(sessionId, state.messages[sessionId]); }
-    } else { updateMsgText(contentEl, `<p style="color:#ef4444">⚠️ ${escapeHtml(err.message)}</p>`); toast('发送失败: ' + err.message, 'error'); }
+    } else { updateMsgText(contentEl, `<p style="color:#ef4444">⚠️ ${escapeHtml(err.message)}</p>`); toast(T('sendFailed') + err.message, 'error'); }
   } finally {
     state.streaming = false; state.abortController = null;
     sendBtn.style.display = 'flex'; stopBtn.style.display = 'none';
-    if (!tempMode && session && session.title === '新对话' && state.config.generateTitle) generateTitle(sessionId).catch(() => {});
+    if (!tempMode && session && session.title === T('newConversation') && state.config.generateTitle) generateTitle(sessionId).catch(() => {});
   }
 }
 
@@ -1180,7 +1408,7 @@ function stripMarkdown(text) {
 }
 
 function cleanTitle(text) {
-  return stripMarkdown(text).replace(/\n.*$/s, '') || '新对话';
+  return stripMarkdown(text).replace(/\n.*$/s, '') || T('newConversation');
 }
 
 async function generateTitle(sessionId) {
@@ -1200,10 +1428,10 @@ async function generateTitle(sessionId) {
   }
 
   const firstAssistant = msgs.find(m => m.role === 'assistant');
-  const dialogue = '用户：' + stripMarkdown(firstUser.content)
-    + (firstAssistant?.content ? '\n助手：' + stripMarkdown(firstAssistant.content) : '');
+  const dialogue = T('titlePromptUser') + stripMarkdown(firstUser.content)
+    + (firstAssistant?.content ? T('titlePromptAssistant') + stripMarkdown(firstAssistant.content) : '');
   const apiMessages = [
-    { role: 'user', content: '给下列对话生成一个15字以内的标题，直接给出标题，不要其他说明，不要有格式，不要有备选：\n\n' + dialogue },
+    { role: 'user', content: T('titlePromptInstruction') + dialogue },
   ];
 
   const headers = { 'Content-Type': 'application/json' };
@@ -1239,7 +1467,7 @@ function switchApiFormat(format) {
   currentApiFormat = format;
   $$('.api-format-btn').forEach(b => b.classList.toggle('active', b.dataset.format === format));
   const isOllama = format === 'ollama';
-  $('#cfg-endpoint-label').textContent = isOllama ? 'Ollama 端点' : 'LM Studio / OpenAI 端点';
+  $('#cfg-endpoint-label').textContent = isOllama ? T('ollamaEndpoint') : T('openaiEndpoint');
   const defaultEndpoint = isOllama ? 'http://127.0.0.1:11434/api/chat' : 'http://127.0.0.1:1234/v1/chat/completions';
   const savedEndpoint = isOllama ? state.config.ollamaEndpoint : state.config.openaiEndpoint;
   epInput.value = savedEndpoint || defaultEndpoint;
@@ -1264,9 +1492,9 @@ async function fetchModels() {
   const endpoint = ($('#cfg-endpoint')?.value?.trim() || state.config.endpoint || '').trim();
   const apiKey = ($('#cfg-apikey')?.value?.trim() || state.config.apiKey || '').trim();
   const format = currentApiFormat || state.config.apiFormat || 'ollama';
-  if (!endpoint) { state.modelsLoading = false; updateModelDisplay(); toast('请先配置 API 端点', 'error'); return; }
+  if (!endpoint) { state.modelsLoading = false; updateModelDisplay(); toast(T('configureEndpoint'), 'error'); return; }
   const loadBtn = $('#cfg-load-models');
-  if (loadBtn) { loadBtn.textContent = '加载中...'; loadBtn.disabled = true; }
+  if (loadBtn) { loadBtn.textContent = T('loading'); loadBtn.disabled = true; }
   state.modelsLoading = true;
   updateModelDisplay();
   try {
@@ -1274,14 +1502,14 @@ async function fetchModels() {
     if (format === 'ollama') {
       const url = endpoint.replace(/\/api\/chat$/, '/api/tags');
       const resp = await fetch(url, { mode: 'cors' });
-      if (!resp.ok) throw new Error('Ollama 响应错误: ' + resp.status);
+      if (!resp.ok) throw new Error(T('ollamaError') + resp.status);
       models = (await resp.json()).models?.map(m => m.name).filter(Boolean) || [];
     } else {
       const baseUrl = endpoint.replace(/\/chat\/completions$/, '').replace(/\/v1\/?$/, '');
       const headers = apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {};
       const url = baseUrl + '/v1/models';
       const resp = await fetch(url, { headers, mode: 'cors' });
-      if (!resp.ok) throw new Error('API 响应错误: ' + resp.status);
+      if (!resp.ok) throw new Error(T('apiResponseError') + resp.status);
       models = ((await resp.json()).data || []).map(m => m.id).filter(Boolean);
     }
     state.loadedModels = models;
@@ -1292,14 +1520,16 @@ async function fetchModels() {
       $('#cfg-model').value = models[0];
       updateModelDisplay();
     }
-    if (models.length > 0) toast('已加载 ' + models.length + ' 个模型', 'success');
+    if (models.length > 0) toast(T('modelsLoaded').replace('{n}', models.length), 'success');
   } catch (err) {
     state.loadedModels = [];
-    toast('加载模型失败: ' + err.message + (err.message.includes('Failed to fetch') ? '（请检查模型服务器是否正常运行以及是否启用 CORS）' : ''), 'error');
+    let msg = T('modelsLoadFailed') + err.message;
+    if (err.message.includes('Failed to fetch')) msg += T('corsHint');
+    toast(msg, 'error');
   } finally {
     state.modelsLoading = false;
     updateModelDisplay();
-    if (loadBtn) { loadBtn.textContent = '加载模型'; loadBtn.disabled = false; }
+    if (loadBtn) { loadBtn.textContent = T('loadModels'); loadBtn.disabled = false; }
   }
 }
 
@@ -1345,35 +1575,35 @@ function updateStorageActions() {
   if (pendingStorageMode === 'cache') {
     const btn = document.createElement('button');
     btn.className = 'btn btn-danger btn-sm';
-    btn.textContent = '清空所有聊天记录';
+    btn.textContent = T('clearAllChats');
     btn.onclick = async () => {
-      if (!confirm('确定要清空所有聊天记录吗？此操作不可恢复。')) return;
+      if (!confirm(T('clearAllChatsConfirm'))) return;
       await IO.clearAllMessages();
       showWelcome();
-      toast('聊天记录已清空', 'success');
+      toast(T('chatsCleared'), 'success');
     };
     actionsEl.appendChild(btn);
   } else if (pendingStorageMode === 'workspace') {
     const bindBtn = document.createElement('button');
     bindBtn.className = 'btn btn-primary btn-sm';
-    bindBtn.textContent = state.dirHandle ? '切换文件夹' : '选择文件夹';
+    bindBtn.textContent = state.dirHandle ? T('switchFolder') : T('selectFolder');
     bindBtn.onclick = bindWorkspace;
     actionsEl.appendChild(bindBtn);
     if (state.dirHandle) {
       const unbindBtn = document.createElement('button');
       unbindBtn.className = 'btn btn-secondary btn-sm';
-      unbindBtn.textContent = '解绑';
+      unbindBtn.textContent = T('unbind');
       unbindBtn.onclick = unbindWorkspace;
       actionsEl.appendChild(unbindBtn);
       const info = document.createElement('div');
       info.style.cssText = 'width:100%;font-size:12px;color:var(--text-muted);margin-top:4px';
-      info.textContent = '当前: ' + state.dirHandle.name;
+      info.textContent = T('current') + state.dirHandle.name;
       actionsEl.appendChild(info);
     }
   } else if (pendingStorageMode === 'server') {
     const testBtn = document.createElement('button');
     testBtn.className = 'btn btn-primary btn-sm';
-    testBtn.textContent = '测试连接';
+    testBtn.textContent = T('testConnection');
     testBtn.onclick = async () => {
       try {
         const url = $('#cfg-server-url').value.trim() || detectAPIBase();
@@ -1381,16 +1611,16 @@ function updateStorageActions() {
         const token = $('#cfg-server-token').value.trim();
         if (token) headers['Authorization'] = 'Bearer ' + token;
         const resp = await fetch(url.replace(/\/+$/, '') + '/health', { method: 'GET', headers });
-        if (!resp.ok) throw new Error('状态码 ' + resp.status);
-        toast('服务器连接成功', 'success');
-      } catch (err) { toast('连接失败: ' + err.message, 'error'); }
+        if (!resp.ok) throw new Error(T('statusCode') + resp.status);
+        toast(T('serverConnected'), 'success');
+      } catch (err) { toast(T('connectionFailed') + err.message, 'error'); }
     };
     actionsEl.appendChild(testBtn);
   }
 }
 
 async function bindWorkspace() {
-  if (!('showDirectoryPicker' in window)) { toast('当前浏览器不支持 File System Access API', 'error'); return; }
+  if (!('showDirectoryPicker' in window)) { toast(T('fsNotSupported'), 'error'); return; }
   try {
     const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
     FSIO.dirHandle = dirHandle;
@@ -1413,8 +1643,8 @@ async function bindWorkspace() {
     updateModelDisplay();
     updateStorageBadge();
     renderChatList();
-    toast('工作空间已绑定: ' + dirHandle.name, 'success');
-  } catch (err) { if (err.name !== 'AbortError') toast('绑定失败: ' + err.message, 'error'); }
+    toast(T('workspaceBound') + dirHandle.name, 'success');
+  } catch (err) { if (err.name !== 'AbortError') toast(T('bindFailed') + err.message, 'error'); }
 }
 
 function unbindWorkspace() {
@@ -1431,24 +1661,24 @@ function unbindWorkspace() {
   });
   updateStorageActions();
   updateStorageBadge();
-  toast('工作空间已解绑', 'success');
+  toast(T('workspaceUnbound'), 'success');
 }
 
 function updateModelDisplay() {
   const nameEl = $('#model-name');
-  if (nameEl) nameEl.textContent = state.config.model || '选择模型';
+  if (nameEl) nameEl.textContent = state.config.model || T('selectModel');
   modelDropdown.innerHTML = '';
   if (state.modelsLoading) {
     const loading = document.createElement('div');
     loading.className = 'model-option'; loading.style.color = 'var(--text-muted)'; loading.style.cursor = 'default';
-    loading.textContent = '加载模型中...';
+    loading.textContent = T('loadingModels');
     modelDropdown.appendChild(loading);
     return;
   }
   if (state.loadedModels.length === 0) {
     const hint = document.createElement('div');
     hint.className = 'model-option'; hint.style.color = 'var(--text-muted)'; hint.style.cursor = 'default';
-    hint.textContent = '没有可用模型，请检查配置';
+    hint.textContent = T('noModels');
     modelDropdown.appendChild(hint);
     return;
   }
@@ -1464,9 +1694,9 @@ function updateModelDisplay() {
 function updateStorageBadge() {
   const badge = $('#storage-badge');
   if (!badge) return;
-  const labels = { privacy: '隐私模式', cache: '浏览器缓存', workspace: '工作空间', server: '服务器模式' };
+  const labels = { privacy: T('storageBadgePrivacy'), cache: T('storageBadgeCache'), workspace: T('storageBadgeWorkspace'), server: T('storageBadgeServer') };
   badge.className = state.storageMode;
-  badge.innerHTML = `<span class="dot"></span>${labels[state.storageMode] || '隐私模式'}`;
+  badge.innerHTML = `<span class="dot"></span>${labels[state.storageMode] || T('storageBadgePrivacy')}`;
 }
 
 // ==================== Events ====================
@@ -1483,8 +1713,8 @@ $('#btn-settings').onclick = openSettings;
 function renderRecentPopup() {
   const popup = $('#recent-popup');
   const recent = state.sessions.slice(0, 10);
-  if (!recent.length) { popup.innerHTML = '<div class="recent-popup-title">暂无最近聊天</div>'; return; }
-  popup.innerHTML = '<div class="recent-popup-title">最近聊天</div>' +
+  if (!recent.length) { popup.innerHTML = '<div class="recent-popup-title">' + T('noRecentChats') + '</div>'; return; }
+  popup.innerHTML = '<div class="recent-popup-title">' + T('recentChats') + '</div>' +
     recent.map(s => `<div class="recent-popup-item" data-sid="${s.id}">${escapeHtml(s.title)}</div>`).join('');
   popup.querySelectorAll('.recent-popup-item').forEach(el => {
     el.onclick = () => { switchSession(el.dataset.sid); popup.classList.remove('show'); sidebar.classList.remove('collapsed'); updateMenuToggle(); };
@@ -1521,7 +1751,7 @@ $('#btn-detect-url').onclick = () => {
   $('#cfg-server-url').value = d;
   state.serverURL = d;
   state.serverManualURL = false;
-  toast('地址已设置为: ' + d, 'success');
+  toast(T('urlSet') + d, 'success');
 };
 
 $$('.storage-option').forEach(opt => {
@@ -1553,12 +1783,12 @@ $('#settings-save').onclick = async () => {
   };
   if (pendingStorageMode !== 'privacy') MemIO.set('config', state.config);
   if (pendingStorageMode === 'workspace' && !state.dirHandle) {
-    toast('请先选择工作空间文件夹', 'error');
+    toast(T('selectWorkspaceFirst'), 'error');
     return;
   }
   if (pendingStorageMode === 'server') {
     const url = $('#cfg-server-url').value.trim();
-    if (!url) { toast('请输入服务器地址', 'error'); return; }
+    if (!url) { toast(T('enterServerUrl'), 'error'); return; }
     state.serverURL = url;
     state.serverToken = $('#cfg-server-token').value.trim();
     state.serverManualURL = url !== detectAPIBase();
@@ -1587,7 +1817,7 @@ $('#settings-save').onclick = async () => {
   updateModelDisplay();
   updateStorageBadge();
   $('#settings-modal').classList.remove('show');
-  toast('设置已保存', 'success');
+  toast(T('settingsSaved'), 'success');
 };
 
 $$('.modal-overlay').forEach(el => { el.addEventListener('click', (e) => { if (e.target === el) el.classList.remove('show'); }); });
@@ -1627,15 +1857,15 @@ messagesEl.addEventListener('click', async (e) => {
     loadAndRenderMessages(sessionId);
   } else if (action === 'copy') {
     navigator.clipboard.writeText(msg.content || '');
-    toast('已复制到剪贴板', 'success');
+    toast(T('copiedToClipboard'), 'success');
   } else if (action === 'branch' && role === 'assistant') {
     // Create a new session with messages up to this point
     const branchMsgs = msgs.slice(0, msgIdx + 1);
-    const newSession = createSession(cleanTitle(msg.content) || '分支对话');
+    const newSession = createSession(cleanTitle(msg.content) || T('branchChat'));
     state.messages[newSession.id] = JSON.parse(JSON.stringify(branchMsgs));
     IO.saveMessages(newSession.id, state.messages[newSession.id]);
     switchSession(newSession.id);
-    toast('已创建分支对话', 'success');
+    toast(T('branchCreated'), 'success');
   } else if (action === 'resend') {
     let targetIdx, apiUpToIdx;
     if (role === 'user') {
@@ -1692,7 +1922,7 @@ messagesEl.addEventListener('click', async (e) => {
         ? { model: config.model, messages: apiMessages, stream: true, options: { temperature: config.temperature, num_predict: config.maxTokens } }
         : { model: config.model, messages: apiMessages, temperature: config.temperature, max_tokens: config.maxTokens, stream: true };
       const resp = await fetch(getChatEndpoint(config), { method: 'POST', headers, body: JSON.stringify(body), signal: state.abortController.signal, mode: 'cors' });
-      if (!resp.ok) throw new Error(`API 错误 ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
+      if (!resp.ok) throw new Error(T('apiError') + ` ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -1758,7 +1988,7 @@ messagesEl.addEventListener('click', async (e) => {
       attachHtml += '<div class="edit-images" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">' +
         images.map((img, i) => `<div class="edit-img-wrap" data-img-idx="${i}" style="position:relative;width:80px;height:80px;border-radius:8px;overflow:hidden;border:1px solid var(--border-light)">
           <img src="${img}" style="width:100%;height:100%;object-fit:cover">
-          <button class="edit-img-remove" style="position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.65);border:none;color:white;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="删除图片">×</button>
+          <button class="edit-img-remove" style="position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.65);border:none;color:white;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center" data-i18n-title="deleteImage" title="删除图片">×</button>
         </div>`).join('') + '</div>';
     }
     if (files.length) {
@@ -1766,7 +1996,7 @@ messagesEl.addEventListener('click', async (e) => {
       attachHtml += '<div class="edit-files" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' +
         files.map((f, i) => `<div class="edit-file-chip" data-file-idx="${i}" style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:var(--bg-tertiary);border:1px solid var(--border-light);border-radius:6px;font-size:12px;color:var(--text-secondary)">
           ${fileIcon}<span>${escapeHtml(f.name)}</span>
-          <button class="edit-file-remove" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:0 2px;font-size:12px" title="删除文件">×</button>
+          <button class="edit-file-remove" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:0 2px;font-size:12px" data-i18n-title="deleteFile" title="删除文件">×</button>
         </div>`).join('') + '</div>';
     }
 
@@ -1774,8 +2004,8 @@ messagesEl.addEventListener('click', async (e) => {
       ${attachHtml}
       <textarea class="inline-edit-input">${escapeHtml(currentText)}</textarea>
       <div class="inline-edit-actions">
-        <button class="btn btn-sm btn-secondary" data-edit-action="cancel">取消</button>
-        <button class="btn btn-sm btn-primary" data-edit-action="save">保存并重新发送</button>
+        <button class="btn btn-sm btn-secondary" data-edit-action="cancel" data-i18n="cancel">取消</button>
+        <button class="btn btn-sm btn-primary" data-edit-action="save" data-i18n="saveAndResend">保存并重新发送</button>
       </div>
     </div>`;
     const originalHtml = contentEl.innerHTML;
@@ -1836,7 +2066,7 @@ messagesEl.addEventListener('click', async (e) => {
   } else if (action === 'save') {
     const textarea = contentEl.querySelector('.inline-edit-input');
     const newContent = textarea.value.trim();
-    if (!newContent) { toast('内容不能为空', 'error'); return; }
+    if (!newContent) { toast(T('contentEmpty'), 'error'); return; }
     msgs[msgIdx].content = newContent;
     if (msgs[msgIdx + 1] && msgs[msgIdx + 1].role === 'assistant') msgs.splice(msgIdx + 1, 1);
     IO.saveMessages(sessionId, msgs);
@@ -1884,7 +2114,7 @@ messagesEl.addEventListener('click', async (e) => {
         ? { model: config.model, messages: apiMessages, stream: true, options: { temperature: config.temperature, num_predict: config.maxTokens } }
         : { model: config.model, messages: apiMessages, temperature: config.temperature, max_tokens: config.maxTokens, stream: true };
       const resp = await fetch(getChatEndpoint(config), { method: 'POST', headers, body: JSON.stringify(body), signal: state.abortController.signal, mode: 'cors' });
-      if (!resp.ok) throw new Error(`API 错误 ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
+      if (!resp.ok) throw new Error(T('apiError') + ` ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -1975,7 +2205,7 @@ function setTempChatMode(on) {
   btn.classList.toggle('active', on);
   btn.querySelector('.icon-temp').style.display = on ? 'none' : 'block';
   btn.querySelector('.icon-close').style.display = on ? 'block' : 'none';
-  btn.title = on ? '关闭临时聊天' : '临时聊天';
+  btn.title = on ? T('closeTempChat') : T('tempChat');
   const hint = $('#temp-chat-hint');
   if (hint) hint.style.display = on ? 'block' : 'none';
 }
@@ -2009,15 +2239,15 @@ function promptWorkspaceAuth() {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay show';
   overlay.innerHTML = `<div class="modal" style="max-width:420px">
-    <div class="modal-header"><h3>需要授权</h3></div>
+    <div class="modal-header"><h3>${T('authRequired')}</h3></div>
     <div class="modal-body">
       <p style="color:var(--text-secondary);font-size:14px;line-height:1.6;margin:0">
-        工作空间模式需要访问本地文件夹${lastName ? '（上次使用：<b style="color:var(--text-primary)">' + lastName + '</b>）' : ''}。请点击下方按钮选择文件夹以完成授权。
+        ${T('authDesc')}${lastName ? T('authLastUsed') + '<b style="color:var(--text-primary)">' + lastName + '</b>）' : ''}${T('authSelectPrompt')}
       </p>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-secondary" id="auth-later">稍后再说</button>
-      <button class="btn btn-primary" id="auth-select">选择文件夹</button>
+      <button class="btn btn-secondary" id="auth-later">${T('authLater')}</button>
+      <button class="btn btn-primary" id="auth-select">${T('selectFolder')}</button>
     </div>
   </div>`;
   document.body.appendChild(overlay);
@@ -2042,14 +2272,34 @@ function promptWorkspaceAuth() {
       renderChatList();
       if (state.sessions.length > 0) switchSession(state.sessions[0].id);
       else showWelcome();
-      toast('工作空间已绑定: ' + dirHandle.name, 'success');
-      overlay.remove();
-    } catch (err) {
-      if (err.name !== 'AbortError') toast('绑定失败: ' + err.message, 'error');
-    }
+       toast(T('workspaceBound') + dirHandle.name, 'success');
+       overlay.remove();
+     } catch (err) {
+       if (err.name !== 'AbortError') toast(T('bindFailed') + err.message, 'error');
+     }
   };
   overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
 }
+
+// ==================== Theme ====================
+function getTheme() {
+  const saved = localStorage.getItem('abyss_theme');
+  if (saved === 'light' || saved === 'dark') return saved;
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('abyss_theme', theme);
+}
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || getTheme();
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+}
+applyTheme(getTheme());
+$('#btn-theme').onclick = toggleTheme;
+$('#btn-lang').onclick = toggleLang;
+document.getElementById('lang-label').textContent = currentLang === 'zh-CN' ? 'EN' : '中';
+document.documentElement.lang = currentLang === 'zh-CN' ? 'zh-CN' : 'en';
 
 // ==================== Init ====================
 async function init() {
@@ -2091,6 +2341,7 @@ async function init() {
   updateStorageBadge();
   renderChatList();
   updateMenuToggle();
+  applyLanguage();
 
   if (state.sessions.length > 0) switchSession(state.sessions[0].id);
   else showWelcome();
