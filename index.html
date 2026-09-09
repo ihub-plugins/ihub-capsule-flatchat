@@ -1811,8 +1811,13 @@ $('#settings-save').onclick = async () => {
   }
   if (state.storageMode === 'workspace') await FSIO.saveConfig(state.config);
   if (state.storageMode === 'server') {
-    try { await ServerIO.saveConfig(state.config); } catch {}
-    try { await ServerIO.saveSessions(state.sessions); } catch {}
+    try {
+      await ServerIO.saveConfig(state.config);
+      await ServerIO.saveSessions(state.sessions);
+      for (const sid of Object.keys(state.messages)) {
+        if (state.messages[sid].length > 0) await ServerIO.saveMessages(sid, state.messages[sid]);
+      }
+    } catch (err) { toast(T('connectionFailed') + err.message, 'error'); }
   }
   updateModelDisplay();
   updateStorageBadge();
