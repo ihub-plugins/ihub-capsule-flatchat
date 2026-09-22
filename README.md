@@ -40,6 +40,13 @@ open index.html
 （WebDAV、Apache `mod_dav`、nginx + `dav` 模块、rclone `serve webdav`、Caddy `webdav`
 等），规范见 [`docs/server-http-contract.md`](docs/server-http-contract.md)。
 
+部署方（想托管这个软件，或者任何同类单 HTML 软件的人）看
+[`docs/single-html-http-hosting-spec.md`](docs/single-html-http-hosting-spec.md)：
+托管方能力清单、客户端行为规范、可抄的 nginx / Apache / rclone / wsgidav 配置、
+验收清单都在里面；配套的可执行工具（一键部署、起服、冒烟、真浏览器端到端）见
+[`docs/hosting/README.md`](docs/hosting/README.md)，全部文档的索引见
+[`docs/README.md`](docs/README.md)。
+
 ### 数据根与目录布局
 
 数据根默认就是 `index.html` 所在的目录（同源，不触发 CORS）：
