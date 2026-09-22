@@ -3,7 +3,18 @@ const fs = require('fs');
 const { marked } = require('marked');
 
 const html = fs.readFileSync('./index.html', 'utf8');
-const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'http://localhost' });
+const dom = new JSDOM(html, {
+  runScripts: 'dangerously',
+  url: 'http://localhost',
+  // jsdom implements neither matchMedia (used by the theme toggle) nor fetch;
+  // the page must be able to boot in the harness.
+  beforeParse(window) {
+    window.matchMedia = window.matchMedia || ((query) => ({
+      matches: false, media: query, onchange: null,
+      addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; }
+    }));
+  }
+});
 const win = dom.window;
 
 // Mock requestAnimationFrame for Node.js
@@ -25,6 +36,9 @@ const scriptBody = scriptMatch[1];
 
 // Re-eval the IIFE body in jsdom context so functions attach to window
 try {
+  // The suite asserts the zh-CN UI strings; jsdom reports navigator.language
+  // as en-US, so pin the language before the body is evaluated.
+  win.localStorage.setItem('abyss_lang', 'zh-CN');
   const testPatch = `
     window.__test = {};
     (function() {
@@ -32,6 +46,9 @@ try {
       window.__test.renderMarkdown = renderMarkdown;
       window.__test.escapeHtml = escapeHtml;
       window.__test.uid = uid;
+      window.__test.ServerIO = ServerIO;
+      window.__test.detectDataRoot = detectDataRoot;
+      window.__test.normalizeDataRoot = normalizeDataRoot;
     })();
   `;
   win.eval(testPatch);

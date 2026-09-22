@@ -1,10 +1,15 @@
 {
   "name": "abysschat",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Single-file AI chat client (Ollama / OpenAI-compatible) with privacy, cache, workspace and generic-HTTP-server storage modes.",
+  "main": "index.html",
   "scripts": {
-    "test": "node test.js"
+    "test": "node test.js && node test/store-unit.test.js && node test/server-io.test.js && node test/app-wiring.test.js",
+    "test:app": "node test.js && node test/app-wiring.test.js",
+    "test:unit": "node test/store-unit.test.js",
+    "test:integration": "node test/server-io.test.js",
+    "build:inline": "node scripts/inline-store.js",
+    "check:inline": "node scripts/inline-store.js --check"
   },
   "keywords": [],
   "author": "",
@@ -13,8 +18,5 @@
   "devDependencies": {
     "jsdom": "^29.1.1",
     "marked": "^18.0.5"
-  },
-  "dependencies": {
-    "express": "^5.2.1"
   }
 }
