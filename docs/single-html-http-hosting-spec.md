@@ -890,6 +890,8 @@ node docs/contract/conformance.js --base "$BASE"
 
 ## 附录 C：实测环境与原始数据
 
+> 逐条 curl 输出、并发 tally 与复现命令的完整原始记录：**`docs/hosting-spec-measurements.md`**（本附录是它的汇总）。
+
 **环境（本轮）**
 
 | 项 | 值 |
