@@ -21,7 +21,7 @@
 | **隐私模式** | 仅内存 | 关闭后消失 | 临时对话，不留痕迹 |
 | **浏览器缓存** | localStorage | 持久保留 | 单设备使用，最简单 |
 | **工作空间模式** | 本地文件夹 (File System API) | 持久保留 | 本地优先，数据文件直读 |
-| **服务器模式** | 远程 REST API | 持久保留 | 跨设备同步，托管部署 |
+| **服务器模式** | 通用 HTTP 文件服务器 | 持久保留 | 跨设备同步，托管部署 |
 
 ## 快速开始
 
@@ -35,97 +35,94 @@ open index.html
 
 ## 服务器模式
 
-将数据存储在远程服务器上，支持跨设备同步。
+服务器模式**不需要任何专属服务端程序**：它把数据当作普通静态文件，通过标准 `GET` / `PUT`
+存放在一个「数据根」目录里。只要能 `GET` 又能 `PUT` 的通用 HTTP 文件服务器都可以承载
+（WebDAV、Apache `mod_dav`、nginx + `dav` 模块、rclone `serve webdav`、Caddy `webdav`
+等），规范见 [`docs/server-http-contract.md`](docs/server-http-contract.md)。
 
-### 启动参考服务器
+部署方（想托管这个软件，或者任何同类单 HTML 软件的人）看
+[`docs/single-html-http-hosting-spec.md`](docs/single-html-http-hosting-spec.md)：
+托管方能力清单、客户端行为规范、可抄的 nginx / Apache / rclone / wsgidav 配置、
+验收清单都在里面；配套的可执行工具（一键部署、起服、冒烟、真浏览器端到端）见
+[`docs/hosting/README.md`](docs/hosting/README.md)，全部文档的索引见
+[`docs/README.md`](docs/README.md)。
 
-```bash
-cd server
-npm install
+### 数据根与目录布局
+
+数据根默认就是 `index.html` 所在的目录（同源，不触发 CORS）：
+
+```
+<数据根>/
+  index.html            ← 应用本体（由托管方部署）
+  data/                 ← 数据根（默认值见下）
+    index.json          ← 库清单：会话列表 + 墓碑（唯一枚举入口）
+    config.json         ← 共享配置（不含 apiKey）
+    chat/<id>.json      ← 每个会话一个消息文档
+    chat/<id>.blob/<sha256>.<ext>  ← 外置图片等大对象（内容寻址，可选）
 ```
 
-### 部署 index.html
+客户端按 `./data/` 相对 `index.html` 自动推导数据根；部署路径不标准时，可在设置里手动
+填写完整地址（例如 `https://example.com/abyss/data`）。设置页的「数据根地址」支持
+「自动检测」按钮回到默认值。
 
-将 `index.html` 复制到 `server/public/` 下（两种方式选一）：
-
-**方式一：根路径（推荐）**
-
-```bash
-cp index.html server/public/
-node server/index.js
-# 浏览器打开 http://localhost:3000/
-```
-
-**方式二：子目录**
+### 部署示例
 
 ```bash
-mkdir -p server/public/chat
-cp index.html server/public/chat/
-API_PREFIX=/chat/api/v1 node server/index.js
-# 浏览器打开 http://localhost:3000/chat/
+# 以 rclone 的 WebDAV 模式承载（本仓库实测通过的通用服务器之一）
+mkdir -p /srv/abyss/data/chat
+cp index.html /srv/abyss/
+rclone serve webdav /srv/abyss --addr :8080
+# 浏览器打开 http://localhost:8080/index.html
 ```
 
-### 环境变量
+```bash
+# 或 Apache mod_dav（需 Dav On，并预先建好目录）
+cp index.html /var/www/abyss/
+# 把 /var/www/abyss 设为 Dav On，然后访问 http://host/abyss/index.html
+```
 
-| 变量 | 默认值 | 说明 |
+> 只读静态托管（`PUT` 返回 `501`）**不能**承载服务器模式，此时会明确报错而不是静默失败。
+> 缺少 `data/chat/` 目录时，客户端会尝试 `MKCOL` 建目录；托管方也可以预先建好。
+
+### 认证
+
+认证由托管方提供，客户端支持三种方式（凭据只保存在本机浏览器，不写入 `data/` 下任何文件）：
+
+| 设置项 | 发送的头部 | 说明 |
 |---|---|---|
-| `PORT` | `3000` | HTTP 端口 |
-| `API_PREFIX` | `/api/v1` | API 路由前缀，需与 auto-detect 路径一致 |
-| `STORAGE_TOKEN` | `''`（不鉴权） | Bearer Token，设置后客户端需配置相同 Token |
+| 无认证 | — | 仅限回环地址或可信内网 |
+| Bearer Token | `Authorization: Bearer <token>` | 反向代理 / API 网关校验 |
+| Basic | `Authorization: Basic <base64(user:pass)>` | WebDAV 常见形式，在设置里填 `用户名:密码` |
 
-### 自动检测 API 地址
+跨源部署（数据根与页面不同源）时，托管方需要放开 `GET, PUT, DELETE, MKCOL, OPTIONS`
+与 `Authorization` 头，并暴露 `ETag`。
 
-```
-部署结构 (子目录):
-server/
-  index.js
-  abysschat-data/         ← 数据目录
-  public/
-    chat/index.html        ← 单页应用
+### 客户端行为要点
 
-启动:
-  API_PREFIX=/chat/api/v1 node server/index.js
-
-客户端自动检测:
-  页面: http://example.com/chat/index.html
-  API:  http://example.com/chat/api/v1/       ← 自动推导，与 API_PREFIX 一致
-```
-
-如果部署路径非标准，在设置中手动输入服务器地址即可。
-
-### REST API 契约
-
-所有端点以 `{API_PREFIX}` 为前缀，可选 Bearer Token 鉴权。
-
-```
-GET    /health                      → { status: "ok", version: 1 }
-
-GET    /config                      → { apiFormat, endpoint, model, ... }
-PUT    /config                      ← 配置对象 → { ok: true }
-
-GET    /sessions                    → { sessions: [{ id, title, createdAt, updatedAt }] }
-PUT    /sessions                    ← { sessions: [...] } → { ok: true }
-
-GET    /sessions/:id/messages       → { messages: [{ role, content, images?, files?, id }] }
-PUT    /sessions/:id/messages       ← { messages: [...] } → { ok: true }
-DELETE /sessions/:id                → { ok: true }
-```
+- **写入合并**：写入前先 `GET` 当前资源，按契约 §9 做确定性合并后再 `PUT`，避免并发写丢数据。
+- **删除**：删除条目 = 从清单/文档移除 + 追加墓碑；`DELETE` 仅是可选的空间回收，不支持时自动降级。
+- **失败可见**：读失败**不会**当成「空库」；写失败进入待同步队列，顶部存储徽章变红并给出原因，
+  联网后自动重试（也可点徽章手动重试）。
+- **体积**：单个资源超过约 512 KiB 时，内联图片会被外置为 `chat/<id>.blob/<sha256>.<ext>` 后再写。
+- **隐私**：`reasoning` 内容不落盘（契约 §8.2）。
 
 ## 开发
 
 ```bash
-# 安装依赖
-npm install
-
-# 运行测试
-npm test
+npm install          # 仅测试需要（jsdom）
+npm test             # 全部测试
+npm run test:unit    # 存储层单元测试（纯 Node，无 jsdom）
+npm run test:integration  # 对真实 HTTP 服务器跑集成测试
+npm run test:app     # index.html 接线测试（jsdom）
+npm run check:inline # 校验 index.html 内联副本与 src/server-store.js 一致
 ```
 
-测试覆盖：Markdown 渲染、LaTeX、代码块、列表、表格、HTML 安全性。
+修改 `src/server-store.js` 后必须执行 `npm run build:inline` 把它同步进 `index.html`
+（应用仍然只依赖单个 HTML 文件，`src/server-store.js` 只是它的可测试源）。
 
 ## 技术栈
 
 - 纯原生 JavaScript，零框架依赖
 - [marked](https://marked.js.org/) — Markdown 解析
 - [KaTeX](https://katex.org/) — LaTeX 渲染
-- [Express](https://expressjs.com/) — 参考服务器实现
+- 服务器模式：任何支持 `GET` / `PUT` 的通用 HTTP 文件服务器（无专属服务端代码）
