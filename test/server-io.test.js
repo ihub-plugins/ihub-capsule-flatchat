@@ -149,7 +149,7 @@ async function main() {
 
   section('failure modes are surfaced, never silently swallowed');
   {
-    const srv = createMockServer({ auth: { user: 'demo', pass: 'demopass' } });
+    const srv = createMockServer({ auth: { user: 'demo', pass: 'test-only-fixture' } });
     const { baseURL } = await srv.start();
     const anon = newIO(baseURL);
     const probe = await anon.probe();
@@ -158,11 +158,11 @@ async function main() {
     assert('a write with bad credentials fails loudly', r.ok === false && r.error.kind === 'auth');
     assert('nothing was written while unauthenticated', srv.files.size === 0);
 
-    const authed = newIO(baseURL, { auth: { type: 'basic', user: 'demo', pass: 'demopass' } });
+    const authed = newIO(baseURL, { auth: { type: 'basic', user: 'demo', pass: 'test-only-fixture' } });
     const mark = srv.requests.length;
     const ok = await authed.saveSessions([{ id: 'x1', title: 'x', createdAt: 1, updatedAt: 1 }]);
     assert('the same write succeeds with Basic credentials', ok.ok === true, ok.error && ok.error.message);
-    assert('Basic credentials travel in the Authorization header only', srv.requests.slice(mark).length > 0 && srv.requests.slice(mark).every((q) => q.headers['authorization'] === 'Basic ' + Buffer.from('demo:demopass').toString('base64')));
+    assert('Basic credentials travel in the Authorization header only', srv.requests.slice(mark).length > 0 && srv.requests.slice(mark).every((q) => q.headers['authorization'] === 'Basic ' + Buffer.from('demo:test-only-fixture').toString('base64')));
     await srv.stop();
   }
   {
@@ -194,6 +194,45 @@ async function main() {
     await io.saveSessions([{ id: 's1', title: 't', createdAt: 1, updatedAt: 1 }]);
     const sessions = (await io.loadSessions()).sessions;
     assert('load retries torn reads instead of reporting an empty library', sessions.length === 1 && sessions[0].id === 's1');
+    await srv.stop();
+  }
+
+  // ------------------------------------------- strictly GET/PUT-only host
+
+  section('strict GET/PUT-only host (no MKCOL, no DELETE, chat/ pre-created)');
+  {
+    const srv = createMockServer();          // dirs: /data and /data/chat pre-created
+    srv.hooks.noMkcol = () => true;          // host cannot create collections
+    srv.hooks.noDelete = () => true;         // host cannot reclaim space
+    const { baseURL } = await srv.start();
+    const io = newIO(baseURL);
+
+    const probe = await io.probe();
+    assert('the host is reachable', probe.ok === true, JSON.stringify(probe));
+
+    const s1 = await io.saveSessions([
+      { id: 'a1', title: 'A', createdAt: 1, updatedAt: 1 },
+      { id: 'a2', title: 'B', createdAt: 2, updatedAt: 2 },
+    ]);
+    assert('writing the library works', s1.ok === true, s1.error && s1.error.message);
+    const m1 = await io.saveMessages('a1', [
+      { id: 'q1', role: 'user', content: '只支持 GET/PUT' },
+      { id: 'r1', role: 'assistant', content: 'ok' },
+    ]);
+    assert('writing a conversation works', m1.ok === true, m1.error && m1.error.message);
+    const back = await newIO(baseURL).loadMessages('a1');
+    assert('another client reads the conversation back', back.length === 2 && back[0].content === '只支持 GET/PUT', JSON.stringify(back));
+    const lib = await newIO(baseURL).loadSessions();
+    assert('another client lists both conversations', lib.sessions.length === 2, JSON.stringify(lib.sessions.map((s) => s.id)));
+
+    const del = await io.deleteSession('a2');     // DELETE answers 501 here: tombstones must carry it
+    assert('deleting degrades to tombstones when DELETE is unavailable', del.ok === true, del.error && del.error.message);
+    const after = (await newIO(baseURL).loadSessions()).sessions;
+    assert('the deleted conversation disappears for every client', after.length === 1 && after[0].id === 'a1', JSON.stringify(after.map((s) => s.id)));
+    assert('the tombstone is recorded in the manifest', (srv.read('index.json').deleted || []).some((d) => d.id === 'a2'));
+    assert('no custom method reached the host', srv.methodsUsed().every((m) => ['GET', 'PUT', 'DELETE', 'MKCOL'].includes(m)), srv.methodsUsed().join(','));
+    assert('no POST/PATCH/PROPFIND was used', !srv.methodsUsed().some((m) => ['POST', 'PATCH', 'PROPFIND'].includes(m)), srv.methodsUsed().join(','));
+    assert('every request path is a contract path', srv.pathsUsed().every((p) => /^\/data\/(index\.json|config\.json|chat\/[A-Za-z0-9_-]+\.json)$/.test(p)), srv.pathsUsed().join(','));
     await srv.stop();
   }
 

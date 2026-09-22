@@ -229,10 +229,10 @@ async function main() {
   }
   {
     const f = routeFetch([{ method: 'GET', respond: { status: 404, body: '' } }]);
-    const s = M.createFileStore({ baseURL: 'http://h/data', fetch: f, auth: { type: 'basic', user: 'demo', pass: 'demopass' } });
+    const s = M.createFileStore({ baseURL: 'http://h/data', fetch: f, auth: { type: 'basic', user: 'demo', pass: 'test-only-fixture' } });
     await s.probe();
     const auth = f.calls[0].headers['Authorization'];
-    assert('Basic auth header is base64(user:pass)', auth === 'Basic ' + Buffer.from('demo:demopass').toString('base64'));
+    assert('Basic auth header is base64(user:pass)', auth === 'Basic ' + Buffer.from('demo:test-only-fixture').toString('base64'));
   }
   {
     const f = routeFetch([{ method: 'GET', respond: { status: 404, body: '' } }]);
