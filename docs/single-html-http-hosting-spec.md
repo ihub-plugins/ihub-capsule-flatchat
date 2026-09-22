@@ -22,6 +22,8 @@
 > | `docs/contract/conformance.js` | **部署验收器**：对任意托管跑一致性检查，要求 0 FAIL |
 > | `docs/contract/contract-merge.js` | 参考适配层（读-合并-写-校验-静默期回填），可直接内联进单 HTML |
 > | `docs/server-mode-network-audit.md` | 网络交互审计：现有软件里哪些调用必须替换（AbyssChat 实例） |
+> | `docs/hosting/` | **托管工具箱**：`deploy.sh`（三步部署）、`host.sh`（起/停 nginx·Apache·Apache+认证·rclone·python）、`smoke.sh`（§8.1 逐项冒烟，打印实测状态码）、`e2e-browser.js`（真浏览器端到端验收）、`stub-model-server.js`（离线跑 E2E 用的假模型端点）、`apache-enum-variants.sh`（附录 A.2 的枚举加固对照实验）。用法见 `docs/hosting/README.md` |
+> | `docs/hosting-verification-report.md` | **验证报告**：§8.2 软件侧验收的真浏览器端到端结果、逐托管实测数据、本轮发现并修掉的客户端缺陷 |
 
 ---
 
@@ -521,7 +523,7 @@ L3（字段语义）由软件自己的规范定义；本文只规定**必须有�
 | 方式 | 适用范围 | 实测 |
 |---|---|---|
 | **A. 无认证** | 仅回环 / 可信内网 / Tailscale。**MUST NOT** 暴露公网 | — |
-| **B. HTTP Basic**（htpasswd / WebDAV 内置） | 内网 + **必须** HTTPS（Base64 不是加密） | Apache + `AuthUserFile`：无凭据 → `401` + `WWW-Authenticate: Basic realm="AbyssChat data"`；错凭据 → `401`；带凭据 → `201/200`；**认证先于方法**（`OPTIONS`/`PATCH` 也 `401`）。rclone `--user/--pass` 同样 `401` |
+| **B. HTTP Basic**（htpasswd / WebDAV 内置） | 内网 + **必须** HTTPS（Base64 不是加密） | Apache + `AuthUserFile`：无凭据 → 写方法 `401` + `WWW-Authenticate: Basic realm="AbyssChat data"`；错凭据 → `401`；带凭据 → `201/200`。注意：按附录 A.2 做了枚举加固后，`PROPFIND`/`OPTIONS`/`MKCOL`/`LOCK` 无论有无凭据都是 `403`（授权在认证之前就拒了，实测），这比「认证先于方法」更强。rclone `--user/--pass`：无凭据 → `401` |
 | **C. Bearer**（反向代理：Traefik / Authelia / nginx `auth_request`） | 推荐（可配 SSO、可审计） | 实测通用 WebDAV/静态服务器都**不认** Bearer，必须前置代理 |
 
 客户端设置项 **SHOULD** 是「认证方式 + 凭据」（无 / Basic / Bearer），而不是写死单一 Token。
@@ -538,7 +540,7 @@ L3（字段语义）由软件自己的规范定义；本文只规定**必须有�
 |---|---|---|
 | **路径遍历**（`../`、`%2f`、绝对路径） | **托管方**（服务器自身） | 实测：**四家都没有让写入逃出服务根**——nginx 对越界路径 → `405`（写操作只在 `location /data/` 生效）；rclone → `409`；Apache 正确配置（`Dav On` 只开在 `/data/`）→ `405`；wsgidav 会把 `%2F` 当**文件名的字面字符**（生成 `..%2F..%2Fowned.json` 这种怪名文件，仍在根内）。⇒ 客户端侧仍 **MUST** 按 §5.2 校验 id，别把怪路径交给服务器 |
 | **写权限范围** | 托管方 | `PUT` 只应作用于数据目录。**实测反例**：Apache 若把 `Dav On` 也放在站点根，`PUT /data/../owned2.json` → `201` 且文件落在站点根（整站可写）；把 `Dav On` 只留在 `/data/` 后 → `405`、不产生文件（且 `PROPFIND` → `403`）。nginx 天然只对 `location /data/` 生效（越界 `405`）；wsgidav/rclone 的根内任意路径可写（`201`/`409`） |
-| **目录列表** | 托管方 | **MUST** 关闭，否则任何人可枚举全部数据文件。**实测**：nginx `autoindex off` → 目录 `GET` `403`；Apache `Options None` → 目录 `GET` `404`，但 `Dav On` 下 `PROPFIND` 仍 `207`（可枚举），需再加 `<LimitExcept GET PUT DELETE>` + `Require all denied`（实测 → `403`，`PUT` 仍 `201`）；**rclone 与 wsgidav 默认就提供 HTML 目录索引**（`GET /data/` → `200`，列出文件名），且没有关闭开关——必须靠认证（实测 rclone `--user/--pass`：无凭据 `GET /data/` → `401`，`WWW-Authenticate: Basic`）或前置代理拦目录路径 |
+| **目录列表** | 托管方 | **MUST** 关闭，否则任何人可枚举全部数据文件。**实测**：nginx `autoindex off` → 目录 `GET` `403`；Apache `Options None` → 目录 `GET` `404`，但 `Dav On` 下 `PROPFIND` 仍 `207`（可枚举），需再加 `<Limit GET PUT DELETE>` + **块外** `Require all denied`（实测 → `403`，`PUT` 仍 `201`；用 `<LimitExcept>` 写会失效，见附录 A.2）；**rclone 与 wsgidav 默认就提供 HTML 目录索引**（`GET /data/` → `200`，列出文件名），且没有关闭开关——必须靠认证（实测 rclone `--user/--pass`：无凭据 `GET /data/` → `401`，`WWW-Authenticate: Basic`）或前置代理拦目录路径 |
 | **文件权限** | 托管方 | 数据目录属主为服务进程；不要放在 web 根之外可被其它虚拟主机读到的地方 |
 
 ### 6.5 TLS
@@ -640,7 +642,7 @@ If-Match（陈旧 ETag）                → 412（强制）；但 ETag 是弱�
 | 10 | **服务器把 `POST` 当 `GET`** | 自定义端点「看起来能跑」但语义完全错 | 禁止 `POST`/`PATCH`（§3.3） |
 | 11 | **依赖 CDN 的单 HTML** | 内网/离线托管的页面缺 KaTeX/marked | 依赖内联进 `index.html`（§2.2） |
 | 12 | **用 `/` 开头的绝对资源路径** | 部署到子路径（`/apps/foo/`）时 404 | 全部相对路径（§2.2） |
-| 13 | **以为关了目录列表就没人能枚举** | Apache 在 `Dav On` 下 `PROPFIND /data/` → `207`，即使 `Options None`（实测；rclone/wsgidav 也是 `207`） | 加 `<LimitExcept GET PUT DELETE>` + `Require all denied`（实测 `PROPFIND`/`OPTIONS` → `403`，`PUT` 仍 `201`）；nginx 本就 `405` |
+| 13 | **以为关了目录列表就没人能枚举** | Apache 在 `Dav On` 下 `PROPFIND /data/` → `207`，即使 `Options None`（实测；rclone/wsgidav 也是 `207`） | 用 `<Limit GET PUT DELETE>` + **块外**的 `Require all denied`（实测 `PROPFIND`/`OPTIONS` → `403`，`PUT` 仍 `201`）；**不要**用 `<LimitExcept …>` 里放 `Require all denied` —— Apache 把所有 `Require` 按 OR 合并，目录级的 `Require all granted`/`Require valid-user` 会被 OR 回来，`PROPFIND` 仍是 `207`（实测，见附录 A.2）；nginx 本就 `405` |
 | 14 | **数据目录放在 web 根内且无认证** | 目录索引（rclone/wsgidav `200`）或 `PROPFIND`（DAV 主机 `207`）直接列出全部会话文件名 | 至少上 Basic/Bearer（认证先于一切方法，实测 rclone 无凭据 → `401`）；敏感数据别放服务器模式 |
 
 ### 7.4 未实测项（本文不背书）
@@ -650,13 +652,16 @@ Caddy `webdav` 插件、IIS WebDAV、群晖/威联通 WebDAV、`S3` 预签名、
 ### 7.5 自己测（5 分钟）
 
 ```bash
-# 1) 起一个托管（任选，命令见附录 A）
+# 1) 起一个托管（任选，命令见附录 A；本机已备好 docs/hosting/host.sh）
 # 2) 契约一致性（要求 0 FAIL）
 node docs/contract/conformance.js --base http://127.0.0.1:3116/data
 #    需要认证时：  --auth basic:user:pass   /   --auth bearer:<token>
 # 3) 并发丢失率（要求 0 丢失）
 node docs/contract/concurrency-selftest.js --base http://127.0.0.1:3116/data
-# 4) 手工冒烟（§8.1 的 curl 逐项表；可直接跑附录 A.5 的脚本）
+# 4) 手工冒烟（§8.1 的 curl 逐项表；直接跑 docs/hosting/smoke.sh，逐项打印实测状态码）
+docs/hosting/smoke.sh http://127.0.0.1:3116/data
+# 5) 真浏览器端到端（§8.2 软件侧验收；需要一个假模型端点，见 docs/hosting/README.md）
+node docs/hosting/e2e-browser.js --app http://127.0.0.1:3116/index.html
 ```
 
 ---
@@ -699,14 +704,22 @@ node docs/contract/concurrency-selftest.js --base http://127.0.0.1:3116/data
 | 11 | 版本协商 | 远端 `schemaVersion` 改大 → 客户端只读 + 提示 |
 | 12 | 删除即墓碑 | 删除后文档里出现 `deleted[]` 记录，另一端的离线副本不会复活它 |
 
+**本轮真浏览器端到端结果**（`docs/hosting/e2e-browser.js`，Chromium + 真 HTTP 托管，逐条断言见 `docs/hosting-verification-report.md`）：上表 1–5、7、8、10、12 已在 nginx（43 项断言全过）与 Apache `mod_dav`、rclone WebDAV（各 30 项全过）上实测通过；第 6 项（撕裂读）由并发自测覆盖；第 9、11 项未做端到端（见报告「未验证项」）。
+
 ### 8.3 一键命令
 
 ```bash
 # 完整验收（托管方）
 mkdir -p /srv/app/data/chat
+docs/hosting/deploy.sh /srv/app                                          # 期望：index.html + data/chat 就位
+docs/hosting/host.sh start nginx /srv/app 3116                           # 或 apache / apache-auth / rclone
+docs/hosting/smoke.sh http://127.0.0.1:3116/data                         # 期望：N checks ok, 0 failed（逐项打印实测状态码）
 node docs/contract/conformance.js --base http://127.0.0.1:3116/data          # 期望：0 FAIL
 node docs/contract/test-merge.js                                             # 期望：40 passed, 0 failed（合并代数性质 + 状态码映射 + 24 组向量）
 node docs/contract/concurrency-selftest.js --base http://127.0.0.1:3116/data # 期望：0 丢失
+# 完整验收（软件作者，§8.2）
+node docs/hosting/stub-model-server.js 3120 &                                # 假模型端点（离线可跑）
+node docs/hosting/e2e-browser.js --app http://127.0.0.1:3116/index.html      # 期望：0 failed
 ```
 
 ### 8.4 不合格现象 → 处置
@@ -785,6 +798,7 @@ LoadModule authn_core_module modules/mod_authn_core.so
 LoadModule authn_file_module modules/mod_authn_file.so
 LoadModule authz_user_module modules/mod_authz_user.so
 LoadModule auth_basic_module modules/mod_auth_basic.so
+LoadModule headers_module  modules/mod_headers.so   # 只为 Cache-Control: no-store
 
 DavLockDB /var/lib/dav/lockdb        # 必须！缺失 → 所有 PUT 500
 DocumentRoot "/srv/app"
@@ -800,19 +814,35 @@ DocumentRoot "/srv/app"
     Dav On                            # 只在这里开写
     Options None                      # 关目录列表
     AllowOverride None
-    AuthType Basic                    # 不需要认证时删掉这 4 行，改成 Require all granted
+    AuthType Basic                    # 不需要认证时：删掉这 3 行，并把 <Limit> 里的 valid-user 改成 all granted
     AuthName "App data"
     AuthUserFile /etc/apache2/htpasswd
-    Require valid-user
     LimitRequestBody 8388608          # 8 MiB；默认无限制，反代常见 1 MiB
-    <LimitExcept GET PUT DELETE>      # 关掉 PROPFIND/OPTIONS 枚举（实测 → 403）
-        Require all denied
-    </LimitExcept>
+    Header always set Cache-Control "no-store"   # 需 mod_headers；否则 §3.7 的验收项 7 不通过
+    # 枚举加固（实测形状，别改）：<Limit> 里的要求只对列出的方法生效，
+    # 块外那句 Require all denied 对所有方法生效；Apache 把同一请求上的
+    # 多个 Require 按 OR 合并，所以 GET/PUT/DELETE 仍是「granted 或
+    # valid-user」，PROPFIND/OPTIONS/MKCOL/LOCK 只命中 denied → 403。
+    <Limit GET PUT DELETE>
+        Require valid-user            # 不认证时改成：Require all granted
+    </Limit>
+    Require all denied
 </Directory>
 ```
 
 `htpasswd -c /etc/apache2/htpasswd <用户>` 生成口令文件（实测 `$apr1$` 摘要可用）。
-实测效果：`PUT`/`GET`/`DELETE` 正常（`201`/`200`/`204`），`PROPFIND` 与 `OPTIONS` → `403`，目录 `GET` → `404`，`PUT /data/../x.json`（越界）→ `405` 且不产生文件，conformance 7/7。
+实测效果（Apache/2.4.67）：带凭据 `PUT`/`GET`/`DELETE` → `201`/`200`/`204`，`PROPFIND`/`OPTIONS`/`MKCOL`/`LOCK`/`POST`/`PATCH` → `403`，目录 `GET /data/` → `404`，越界 `PUT /data/../x.json` → `405` 且不产生文件，conformance 7/7。无凭据 → 写方法 `401`，枚举方法 `403`，错口令 `401`。
+
+**别用 `<LimitExcept>` 做这件事**——这是本节最容易踩的坑。`<LimitExcept GET PUT DELETE>` 里写 `Require all denied`，在「目录级已经有一句 `Require all granted`（或 `Require valid-user`）」时会失效：`PROPFIND` 依旧 `207`，因为 Apache 把两条 `Require` 按 OR 合并，目录级那句被 OR 回来了。三种写法的实测对照（`docs/hosting/apache-enum-variants.sh` 可复跑）：
+
+```
+A  <LimitExcept GET PUT DELETE> + Require all denied，目录级 Require all granted
+   GET-404=404  PUT=201  PROPFIND=207  OPTIONS=200     ← 加固失败（陷阱）
+B  <LimitExcept GET PUT DELETE> + Require all denied，目录级不写 Require
+   GET-404=404  PUT=201  PROPFIND=403  OPTIONS=403     ← 有效，但这样带不了 Basic 认证
+C  <Limit GET PUT DELETE> + 块外 Require all denied    ← 附录采用（带/不带认证都有效）
+   GET-404=404  PUT=201  PROPFIND=403  OPTIONS=403
+```
 
 ### A.3 rclone（最省事的可写 WebDAV）
 
@@ -892,6 +922,20 @@ node docs/contract/conformance.js --base "$BASE"
 
 > 逐条 curl 输出、并发 tally 与复现命令的完整原始记录：**`docs/hosting-spec-measurements.md`**（本附录是它的汇总）。
 
+**本轮复核（2026-09-23，真浏览器端到端 + 逐项冒烟）**
+
+| 托管 | `smoke.sh`（§8.1 逐项） | `conformance.js` | 并发自测（12 写者 / 24 写） | `e2e-browser.js`（§8.2） |
+|---|---|---|---|---|
+| nginx + dav | 10 ok, 0 warn, 0 fail | 10/10 | 0 丢失 | **43 passed, 0 failed** |
+| Apache `mod_dav` | 10 ok, 0 warn, 0 fail | 10/10 | 0 丢失 | **30 passed, 0 failed** |
+| Apache `mod_dav` + Basic | 10 ok, 0 warn, 0 fail | 7/7 | — | 30 passed（认证场景 43 项中一并覆盖） |
+| rclone serve webdav | 8 ok, **2 warn**, 0 fail | 10/10 | 0 丢失 | **30 passed, 0 failed** |
+| python `http.server`（反例） | 4 ok, 1 warn, **5 fail** | 1 pass / **3 fail** | — | — |
+
+- rclone 的 2 个 WARN 是目录索引 `200` 与 `PROPFIND 207`：rclone 没有关闭开关，按 §6.2 必须配认证（冒烟脚本原样打印这条结论）。
+- 浏览器侧方法审计（从托管自己的访问日志读，不是客户端自报）：nginx 上 `HeadlessChrome` 的请求只有 `GET`/`PUT`/`DELETE`（339/60/6），`/data/` 下零 `POST`/`PATCH`/`PROPFIND`/`OPTIONS`；Apache 同样只有 `GET`/`PUT`/`DELETE`（79/15/1）。
+- 本轮修掉的客户端缺陷：启动期的连通性探测失败只弹一次性 toast，角标不显示异常（违反 §4.6）。修法见 `docs/hosting-verification-report.md`。
+
 **环境（本轮）**
 
 | 项 | 值 |
@@ -913,7 +957,8 @@ node docs/contract/conformance.js --base "$BASE"
 | nginx + dav | 7/7 · 10/10，0 FAIL | 缺父目录 `500`（记为可重试错误） |
 | Apache mod_dav | 7/7 · 10/10，0 FAIL | `If-Match` 强制但 ETag 弱 |
 | Apache + Basic + 1MiB | 7/7，0 FAIL | 带件 `413` 属预期 |
-| Apache + `LimitExcept` + `Dav On` 只在 `/data/` | 7/7，0 FAIL | `PROPFIND`/`OPTIONS` → `403` |
+| Apache + `LimitExcept` + `Dav On` 只在 `/data/` | 7/7，0 FAIL | 这一行的旧配置形状有陷阱：目录级 `Require all granted` 会把 `<LimitExcept>` 里的 `Require all denied` OR 回来，`PROPFIND` 仍是 `207`；现行附录 A.2 用 `<Limit GET PUT DELETE>` + 块外 `Require all denied`（实测 `403`） |
+| Apache + 认证 + 枚举加固（本轮复核） | 7/7，0 FAIL | 带凭据：`PROPFIND`/`OPTIONS`/`MKCOL`/`LOCK`/`POST`/`PATCH` 全 `403`，`PUT` `201`；无凭据：写方法 `401`、枚举方法 `403`、错口令 `401` |
 | rclone serve webdav | 7/7 · 10/10，0 FAIL | `If-Match` 忽略；另测 `--user/--pass` 7/7 |
 | wsgidav | 7/7，0 FAIL | 出现撕裂读 |
 

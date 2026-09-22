@@ -46,7 +46,9 @@
     OPTIONS /data/index.json            → 200, Allow: OPTIONS,MKCOL,PUT,LOCK, DAV: 1,2
     POST /data/index.json               → 404（被当 GET）
     PATCH /data/chat/a.json             → 405, Allow: HEAD,GET,POST,OPTIONS,TRACE
-    PROPFIND /data/                     → 207（Dav On）／加 <LimitExcept GET PUT DELETE> 后 → 403
+    PROPFIND /data/                     → 207（Dav On）；<LimitExcept GET PUT DELETE>+内层 Require all denied
+                                          在目录级已有 Require all granted 时**无效**（仍是 207，见 §6 对照实验）；
+                                          换成 <Limit GET PUT DELETE>+块外 Require all denied 后 → 403
     GET  /data/（目录）                  → 404（Options None）
     If-Match（陈旧 ETag）                → 412（强制）；ETag 是弱验证器 W/"b6-65c1…"
     缺 DavLockDB 时：所有 PUT → 500（日志：A lock database was not specified with the DAVLockDB directive）
@@ -106,3 +108,72 @@
     node docs/contract/conformance.js --base <data-root-url> [--auth basic:u:p]
     node docs/contract/concurrency-selftest.js --base <data-root-url>
     node docs/contract/test-merge.js
+
+---
+
+## 6. 真浏览器端到端复核（2026-09-23，`docs/hosting/e2e-browser.js`）
+
+同一轮里还跑了 §8.1 逐项冒烟（`docs/hosting/smoke.sh`）与端到端；托管由 `docs/hosting/host.sh` 起。
+证据：`evidence/smoke-*.txt`、`evidence/conformance-*.txt`、`evidence/concurrency-*.txt`、
+`evidence/e2e-browser-{nginx,apache,rclone}.txt`、`evidence/apache-enum-variants.txt`。
+
+### 6.1 冒烟 + 契约 + 并发（逐托管）
+
+    nginx          smoke 10 ok, 0 warn, 0 fail ｜ conformance 10/10 ｜ 并发 24 写 0 丢失
+    apache         smoke 10 ok, 0 warn, 0 fail ｜ conformance 10/10 ｜ 并发 24 写 0 丢失
+    apache-auth    smoke 10 ok, 0 warn, 0 fail ｜ conformance 7/7
+    rclone         smoke  8 ok, 2 warn, 0 fail ｜ conformance 10/10 ｜ 并发 24 写 0 丢失
+    python 反例    smoke  4 ok, 1 warn, 5 fail ｜ conformance 1 pass / 3 fail
+    test-merge.js  40 passed, 0 failed ｜ npm test 233 passed / 0 failed ｜ check:inline 一致
+
+rclone 的两个 WARN：
+
+    WARN  GET  <root>/ (directory listing)           200 (host cannot disable this: deployment MUST require authentication, §6.2)
+    WARN  PROPFIND <root>/ (enumeration)             207 (host cannot disable this: deployment MUST require authentication, §6.2)
+
+### 6.2 真浏览器端到端
+
+    nginx   45 passed, 0 failed     （含只读托管、认证托管、跨源数据根三个场景）
+    apache  30 passed, 0 failed     （--no-readonly --no-auth）
+    rclone  30 passed, 0 failed     （--no-readonly --no-auth）
+
+从托管访问日志读出的浏览器方法（`HeadlessChrome`）：
+
+    nginx   GET 339 / PUT 60 / DELETE 6；/data/ 下零 POST/PATCH/PROPFIND/OPTIONS
+    apache  GET  79 / PUT 15 / DELETE 1；同上
+
+### 6.3 Apache 枚举加固对照实验（`docs/hosting/apache-enum-variants.sh 3130`）
+
+    A  <LimitExcept GET PUT DELETE> + Require all denied，目录级 Require all granted
+       GET-404=404  PUT=201  PROPFIND=207  OPTIONS=200     ← 加固失败
+    B  <LimitExcept GET PUT DELETE> + Require all denied，目录级不写 Require
+       GET-404=404  PUT=201  PROPFIND=403  OPTIONS=403     ← 有效，但带不了 Basic 认证
+    C  <Limit GET PUT DELETE> + 块外 Require all denied    ← 现行附录 A.2
+       GET-404=404  PUT=201  PROPFIND=403  OPTIONS=403
+
+### 6.4 Apache + Basic 加固后的方法矩阵（curl，端口 3118）
+
+    无凭据：GET 401 ｜ PUT 401 ｜ DELETE 401 ｜ PROPFIND 403 ｜ OPTIONS 403 ｜ 错口令 401
+    有凭据：GET 404（不存在）｜ PUT 201 ｜ DELETE 204
+            PROPFIND 403 ｜ OPTIONS 403 ｜ MKCOL 403 ｜ LOCK 403 ｜ POST 403 ｜ PATCH 403
+            目录 GET /data/ → 404（不列目录）｜ PROPFIND /data/（集合）→ 403
+
+### 6.5 本轮修掉的客户端缺陷（回归断言）
+
+启动期失败（认证/连通性）此前只弹一次性 toast，角标不显示异常 —— 修后：
+
+    PASS  an unauthorized host is visible on the badge right after load, not only in a fading toast
+          [{"cls":"server sync-error","text":"服务器模式 · 同步异常",
+            "title":"同步失败：认证被拒，请检查认证方式与凭据（本地改动已保留）"}]
+
+### 6.6 本轮复现命令
+
+    npm ci && npm test && npm run check:inline
+    node docs/hosting/stub-model-server.js 3120 &
+    docs/hosting/deploy.sh /tmp/app && docs/hosting/host.sh start nginx /tmp/app 3116 /tmp/run
+    docs/hosting/smoke.sh http://127.0.0.1:3116/data
+    node docs/contract/conformance.js --base http://127.0.0.1:3116/data
+    node docs/contract/concurrency-selftest.js --base http://127.0.0.1:3116/data
+    node docs/hosting/e2e-browser.js --readonly http://127.0.0.1:3119/data \
+        --auth http://127.0.0.1:3118/data --auth-cred demo:<口令>
+    docs/hosting/apache-enum-variants.sh 3130

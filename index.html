@@ -1586,6 +1586,7 @@ const I18N = {
     syncTornRead: '同步失败：读到不完整数据（并发写入中），将自动重试',
     syncLocked: '同步失败：资源被锁定（并发写入中），将自动重试',
     syncPending: '待同步 {n}',
+    syncErrorShort: '同步异常',
     syncRetry: '立即重试同步',
     syncRecovered: '待同步的改动已全部写入服务器',
     syncReadOnlyShort: '只读',
@@ -1684,6 +1685,7 @@ const I18N = {
     syncTornRead: 'Sync failed: incomplete data read (concurrent write in flight), retrying',
     syncLocked: 'Sync failed: resource locked (concurrent write), retrying',
     syncPending: 'Pending {n}',
+    syncErrorShort: 'sync error',
     syncRetry: 'Retry sync now',
     syncRecovered: 'All pending changes are now on the server',
     syncReadOnlyShort: 'read-only',
@@ -1845,6 +1847,20 @@ function syncErrorMessage(err) {
 let lastSyncToastAt = 0;
 function reportSyncFailure(err) {
   if (!err) return;
+  // Failures raised *outside* the store — the start-up reads and the
+  // connectivity probe — never reach the store's state machine, so record them
+  // here: the toast fades after 3s, the badge must not go back to looking
+  // healthy while the host is still rejecting every request (§4.6).
+  const prev = state.syncState || {};
+  state.syncState = Object.assign({}, prev, {
+    status: 'error',
+    lastError: {
+      kind: err.kind || 'http',
+      status: err.status || 0,
+      message: err.message || '',
+      url: err.url || '',
+    },
+  });
   const now = Date.now();
   if (now - lastSyncToastAt > 15000) {
     toast(syncErrorMessage(err), 'error');
@@ -2825,6 +2841,7 @@ function updateStorageBadge() {
     const s = state.syncState;
     if (s && s.readOnly) { cls += ' sync-readonly'; label += ' · ' + T('syncReadOnlyShort'); }
     else if (s && s.pendingCount > 0) { cls += ' sync-error'; label += ' · ' + T('syncPending').replace('{n}', s.pendingCount); }
+    else if (s && s.lastError) { cls += ' sync-error'; label += ' · ' + T('syncErrorShort'); }
     if (s && s.lastError) title = syncErrorMessage(s.lastError);
   }
   badge.className = cls;
