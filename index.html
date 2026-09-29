@@ -527,7 +527,7 @@ input,textarea,select{font-family:inherit}
         <div id="server-config" style="display:none;margin-top:12px">
           <label data-i18n="serverDataRoot">数据根地址</label>
           <input id="cfg-server-url" data-i18n-placeholder="serverDataRootPlaceholder" placeholder="自动检测中..." style="font-family:monospace;font-size:13px">
-          <div class="server-hint" data-i18n="serverDataRootHint">指向托管 index.html 的通用 HTTP 服务器上的 data/ 目录（需预建 data/chat/）。只使用 GET/PUT，无需任何服务端程序。</div>
+          <div class="server-hint" data-i18n="serverDataRootHint">指向托管 index.html 的通用 HTTP 服务器上的 .abysschat/ 目录（需预建 .abysschat/chat/）。只使用 GET/PUT，无需任何服务端程序。</div>
           <label data-i18n="authType">认证方式</label>
           <select id="cfg-server-auth">
             <option value="none" data-i18n="authNone">无认证（仅限回环/可信内网）</option>
@@ -536,7 +536,7 @@ input,textarea,select{font-family:inherit}
           </select>
           <label id="cfg-server-cred-label" data-i18n="accessToken">访问令牌</label>
           <input id="cfg-server-token" type="password" data-i18n-placeholder="accessTokenPlaceholder" placeholder="Bearer Token，留空则不鉴权">
-          <div class="server-hint" data-i18n="credentialsLocalOnly">凭据只保存在本机浏览器，不会写入 data/ 下的任何文件。</div>
+          <div class="server-hint" data-i18n="credentialsLocalOnly">凭据只保存在本机浏览器，不会写入 .abysschat/ 下的任何文件。</div>
           <button class="btn btn-secondary btn-sm" id="btn-detect-url" style="margin-top:8px" data-i18n="redetectUrl">重新检测地址</button>
         </div>
         <div class="storage-actions" id="storage-actions"></div>
@@ -1018,7 +1018,7 @@ input,textarea,select{font-family:inherit}
       var r = await request('PUT', rel, JSON.stringify(data), h, JSON_CONTENT_TYPE);
       if (r.status === 200 || r.status === 201 || r.status === 204) return { ok: true, status: r.status };
       if (r.status === 401 || r.status === 403) return fail('auth', r.status, '认证失败（写入被拒）', r.url);
-      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 data/chat）', r.url);
+      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 .abysschat/chat）', r.url);
       if (r.status === 412) return fail('precondition', r.status, '前置条件失败（资源已被他人修改）', r.url);
       if (r.status === 413) return fail('too-large', r.status, '请求体超限', r.url);
       if (r.status === 423) return fail('locked', r.status, '资源被锁定（并发写），可退避重试', r.url);
@@ -1030,20 +1030,56 @@ input,textarea,select{font-family:inherit}
       var r = await request('PUT', rel, bytes, {}, mime || 'application/octet-stream');
       if (r.status === 200 || r.status === 201 || r.status === 204) return { ok: true, status: r.status };
       if (r.status === 401 || r.status === 403) return fail('auth', r.status, '认证失败（写入被拒）', r.url);
-      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 data/chat/<id>.blob）', r.url);
+      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 .abysschat/chat/<id>.blob）', r.url);
       if (r.status === 413) return fail('too-large', r.status, '请求体超限', r.url);
       if (r.status === 405 || r.status === 501) return fail('method-unsupported', r.status, '托管不支持 PUT', r.url);
       return fail('http', r.status, 'PUT ' + r.status, r.url);
     }
 
-    // MKCOL is an *optional* DAV fallback, used only after a 409 on a blob
-    // write (contract §6) — the per-session blob collection cannot be
-    // pre-created by the deployment. It is never used for capability probing.
+    // MKCOL is an *optional* DAV fallback, used only *after* a 409 on a write
+    // (contract §6). It is never used for capability probing. Deployments can
+    // still pre-create the collections; this just removes the hard requirement
+    // to pre-create `chat/` (and the per-session blob collection), so a host
+    // that supports MKCOL needs no mkdir at all.
     async function mkcol(rel) {
       try {
         var r = await request('MKCOL', rel, undefined, {});
-        return r.status >= 200 && r.status < 300;
+        // 201 = created, 405 = already exists — both mean the collection is there
+        return (r.status >= 200 && r.status < 300) || r.status === 405;
       } catch (e) { return false; }
+    }
+
+    // Ensure the collection that holds `rel` exists, creating missing ancestors
+    // top-down (RFC 4918: MKCOL cannot create intermediate collections). The
+    // data root itself is the deployment's responsibility — only paths *below*
+    // it are attempted, and the root is never created.
+    async function ensureParent(rel) {
+      var parts = String(rel).split('/');
+      parts.pop();                              // drop the file name
+      if (!parts.length) return true;           // file sits at the data root
+      for (var i = 1; i <= parts.length; i++) {
+        var dir = parts.slice(0, i).join('/');
+        if (!(await mkcol(dir))) return false;
+      }
+      return true;
+    }
+
+    function parentMissingError(err, rel) {
+      var dir = String(rel).replace(/\/[^/]+$/, '');
+      return ContractError('parent-missing', err.status,
+        '无法创建 ' + dir + '/（托管不支持 MKCOL）：请在部署时预建该目录或调大请求体限制', err.url);
+    }
+
+    // JSON writes (index.json / config.json / chat/<id>.json): retry once after
+    // creating the missing parent collection.
+    async function putJsonWithMkcol(rel, data, ifMatch) {
+      try {
+        return await putJson(rel, data, ifMatch);
+      } catch (err) {
+        if (err.kind !== 'parent-missing') throw err;
+        if (!(await ensureParent(rel))) throw parentMissingError(err, rel);
+        return await putJson(rel, data, ifMatch);
+      }
     }
 
     async function putBytes(rel, bytes, mime) {
@@ -1051,10 +1087,7 @@ input,textarea,select{font-family:inherit}
         return await putBytesOnce(rel, bytes, mime);
       } catch (err) {
         if (err.kind !== 'parent-missing') throw err;
-        var dir = String(rel).replace(/\/[^/]+$/, '');
-        if (!(await mkcol(dir))) {
-          throw ContractError('parent-missing', err.status, '无法创建 ' + dir + '/（托管不支持 MKCOL）：请在部署时预建该目录或调大请求体限制', err.url);
-        }
+        if (!(await ensureParent(rel))) throw parentMissingError(err, rel);
         return await putBytesOnce(rel, bytes, mime);
       }
     }
@@ -1106,7 +1139,7 @@ input,textarea,select{font-family:inherit}
         // measured: rclone WebDAV ignores If-Match, Apache mod_dav enforces it.
         var ifMatch = (useIfMatch && etag && !/^W\//i.test(etag)) ? etag : null;
         try {
-          var res = await putJson(rel, body, ifMatch);
+          var res = await putJsonWithMkcol(rel, body, ifMatch);
           log('attempt ' + attempt + ': PUT ' + rel + ' -> ' + res.status + (ifMatch ? ' (If-Match)' : ''));
         } catch (err) {
           if (err.kind === 'too-large' && hooks.shrink) {
@@ -1114,7 +1147,7 @@ input,textarea,select{font-family:inherit}
             var smaller = await hooks.shrink(body);
             if (smaller) {
               try {
-                var res2 = await putJson(rel, smaller, null);
+                var res2 = await putJsonWithMkcol(rel, smaller, null);
                 body = smaller;
                 log('attempt ' + attempt + ': PUT ' + rel + ' -> ' + res2.status + ' (after 413 downgrade)');
               } catch (err2) { lastErr = err2; throw err2; }
@@ -1141,7 +1174,7 @@ input,textarea,select{font-family:inherit}
             if (canonical(merge(later.data, body)) === canonical(later.data)) continue;
             body = merge(later.data, body);
             log('settle round ' + (round + 1) + ': change was clobbered by a stale writer, republishing');
-            try { await putJson(rel, body, null); } catch (err) { log('settle publish failed: ' + err.message); }
+            try { await putJsonWithMkcol(rel, body, null); } catch (err) { log('settle publish failed: ' + err.message); }
           }
           return { ok: true, attempts: attempt, data: body };
         }
@@ -1191,7 +1224,7 @@ input,textarea,select{font-family:inherit}
         var r = await getJsonRetry(LAYOUT.chatDoc(id));
         return r.ok ? r.data : emptyChat(id);
       },
-      saveConfig: function (cfg) { return putJson(LAYOUT.config, stripApiKey(cfg)); },
+      saveConfig: function (cfg) { return putJsonWithMkcol(LAYOUT.config, stripApiKey(cfg)); },
       mutateIndex: function (mutate) { return saveMerged(LAYOUT.index, mutate, mergeIndex, emptyIndex); },
       mutateChat: function (id, mutate) {
         if (!isValidId(id)) throw ContractError('http', 0, '非法会话 id: ' + String(id), '');
@@ -1566,8 +1599,8 @@ const I18N = {
     storageBadgePrivacy: '隐私模式', storageBadgeCache: '浏览器缓存',
     storageBadgeWorkspace: '工作空间', storageBadgeServer: '服务器模式',
     serverDataRoot: '数据根地址',
-    serverDataRootPlaceholder: '例如 https://host/dir/data（留空则自动检测）',
-    serverDataRootHint: '指向托管 index.html 的通用 HTTP 服务器上的 data/ 目录（需预建 data/chat/）。只使用 GET/PUT，无需任何服务端程序。',
+    serverDataRootPlaceholder: '例如 https://host/dir/.abysschat（留空则自动检测）',
+    serverDataRootHint: '指向托管 index.html 的通用 HTTP 服务器上的 .abysschat/ 目录（需预建 .abysschat/chat/）。只使用 GET/PUT，无需任何服务端程序。',
     authType: '认证方式',
     authNone: '无认证（仅限回环/可信内网）',
     authBearer: 'Bearer Token',
@@ -1575,11 +1608,11 @@ const I18N = {
     basicCredPlaceholder: '用户名:密码',
     authNonePlaceholder: '无需凭据',
     serverEmptyStore: '库为空（首次使用）',
-    credentialsLocalOnly: '凭据只保存在本机浏览器，不会写入 data/ 下的任何文件。',
+    credentialsLocalOnly: '凭据只保存在本机浏览器，不会写入 .abysschat/ 下的任何文件。',
     syncFailed: '同步失败: ',
     syncAuthFailed: '同步失败：认证被拒，请检查认证方式与凭据（本地改动已保留）',
     syncNotWritable: '同步失败：服务器不支持 PUT，需要一个可写的通用 HTTP 服务器',
-    syncParentMissing: '同步失败：目录不存在，请先在服务器上创建 data/chat/',
+    syncParentMissing: '同步失败：目录不存在，请先在服务器上创建 .abysschat/chat/',
     syncTooLarge: '同步失败：请求体超限，请在反向代理调大 body 限制',
     syncReadOnly: '数据由更新版本的客户端写入，已进入只读模式',
     syncNetwork: '同步失败：无法连接服务器（本地改动已保留，联网后自动重试）',
@@ -1665,8 +1698,8 @@ const I18N = {
     storageBadgePrivacy: 'Privacy', storageBadgeCache: 'Browser Cache',
     storageBadgeWorkspace: 'Workspace', storageBadgeServer: 'Server',
     serverDataRoot: 'Data root URL',
-    serverDataRootPlaceholder: 'e.g. https://host/dir/data (empty = auto-detect)',
-    serverDataRootHint: 'The data/ directory on the generic HTTP server hosting index.html (pre-create data/chat/). Only GET/PUT is used — no server-side program needed.',
+    serverDataRootPlaceholder: 'e.g. https://host/dir/.abysschat (empty = auto-detect)',
+    serverDataRootHint: 'The .abysschat/ directory on the generic HTTP server hosting index.html (pre-create .abysschat/chat/). Only GET/PUT is used — no server-side program needed.',
     authType: 'Authentication',
     authNone: 'None (loopback / trusted LAN only)',
     authBearer: 'Bearer Token',
@@ -1674,11 +1707,11 @@ const I18N = {
     basicCredPlaceholder: 'user:password',
     authNonePlaceholder: 'No credentials needed',
     serverEmptyStore: 'empty library (first use)',
-    credentialsLocalOnly: 'Credentials stay in this browser and are never written into any file under data/.',
+    credentialsLocalOnly: 'Credentials stay in this browser and are never written into any file under .abysschat/.',
     syncFailed: 'Sync failed: ',
     syncAuthFailed: 'Sync failed: credentials rejected — check the auth mode and credentials (local changes kept)',
     syncNotWritable: 'Sync failed: the server does not support PUT — a writable generic HTTP server is required',
-    syncParentMissing: 'Sync failed: directory missing — create data/chat/ on the server first',
+    syncParentMissing: 'Sync failed: directory missing — create .abysschat/chat/ on the server first',
     syncTooLarge: 'Sync failed: request body too large — raise the body limit on the reverse proxy',
     syncReadOnly: 'Data was written by a newer client version; switched to read-only',
     syncNetwork: 'Sync failed: server unreachable (local changes kept, will retry automatically)',
@@ -1802,10 +1835,12 @@ const FSIO = {
 };
 
 // Data root: the directory that holds index.json / config.json / chat/, next to
-// index.html by default (contract §2 — same origin, no CORS needed).
+// index.html by default (contract §2 — same origin, no CORS needed). The default
+// folder is `.abysschat/` (a hidden directory, so it stays out of the host's
+// regular file listings).
 function detectDataRoot() {
-  try { return new URL('./data/', document.baseURI).href.replace(/\/+$/, ''); }
-  catch { return window.location.origin + '/data'; }
+  try { return new URL('./.abysschat/', document.baseURI).href.replace(/\/+$/, ''); }
+  catch { return window.location.origin + '/.abysschat'; }
 }
 
 // Accepts what a user may paste: a data root, a bare directory, or a legacy
@@ -1814,7 +1849,7 @@ function normalizeDataRoot(url) {
   let s = String(url || '').trim();
   if (!s) return detectDataRoot();
   s = s.replace(/\/+$/, '');
-  if (/\/api\/v1$/.test(s)) s = s.replace(/\/api\/v1$/, '') + '/data';
+  if (/\/api\/v1$/.test(s)) s = s.replace(/\/api\/v1$/, '') + '/.abysschat';
   return s;
 }
 

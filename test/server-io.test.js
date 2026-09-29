@@ -166,12 +166,24 @@ async function main() {
     await srv.stop();
   }
   {
-    const srv = createMockServer({ dirs: ['/data'] });      // data/chat not pre-created
+    const srv = createMockServer({ dirs: ['/data'] });      // data/chat NOT pre-created
     const { baseURL } = await srv.start();
     const io = newIO(baseURL);
     const r = await io.saveMessages('sess1', [{ id: 'm1', role: 'user', content: 'hi' }]);
-    assert('a missing chat/ collection is reported as parent-missing', r.ok === false && r.error.kind === 'parent-missing', JSON.stringify(r.error && r.error.message));
-    assert('the message names the deployment fix', /data\/chat/.test(r.error.message));
+    assert('a missing chat/ collection is auto-created (optional MKCOL), not a hard failure', r.ok === true, JSON.stringify(r.error && r.error.message));
+    assert('the client created chat/ with MKCOL before retrying the PUT', srv.requests.some((q) => q.method === 'MKCOL' && q.path === '/data/chat'));
+    assert('the conversation doc landed after the collection was created', !!srv.read('chat/sess1.json'));
+    await srv.stop();
+  }
+  {
+    const srv = createMockServer({ dirs: ['/data'] });      // data/chat NOT pre-created
+    srv.hooks.noMkcol = () => true;                         // host cannot create collections
+    const { baseURL } = await srv.start();
+    const io = newIO(baseURL);
+    const r = await io.saveMessages('sess1', [{ id: 'm1', role: 'user', content: 'hi' }]);
+    assert('a host that cannot MKCOL still reports parent-missing', r.ok === false && r.error.kind === 'parent-missing', JSON.stringify(r.error && r.error.message));
+    assert('the message names the missing collection and the deployment fix', /chat\/.*MKCOL/.test(r.error.message), r.error.message);
+    assert('the error URL points at the full data-root path', /\/data\/chat\/sess1\.json$/.test(r.error.url), r.error.url);
     await srv.stop();
   }
   {

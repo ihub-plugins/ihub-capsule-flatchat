@@ -461,7 +461,7 @@
       var r = await request('PUT', rel, JSON.stringify(data), h, JSON_CONTENT_TYPE);
       if (r.status === 200 || r.status === 201 || r.status === 204) return { ok: true, status: r.status };
       if (r.status === 401 || r.status === 403) return fail('auth', r.status, '认证失败（写入被拒）', r.url);
-      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 data/chat）', r.url);
+      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 .abysschat/chat）', r.url);
       if (r.status === 412) return fail('precondition', r.status, '前置条件失败（资源已被他人修改）', r.url);
       if (r.status === 413) return fail('too-large', r.status, '请求体超限', r.url);
       if (r.status === 423) return fail('locked', r.status, '资源被锁定（并发写），可退避重试', r.url);
@@ -473,20 +473,56 @@
       var r = await request('PUT', rel, bytes, {}, mime || 'application/octet-stream');
       if (r.status === 200 || r.status === 201 || r.status === 204) return { ok: true, status: r.status };
       if (r.status === 401 || r.status === 403) return fail('auth', r.status, '认证失败（写入被拒）', r.url);
-      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 data/chat/<id>.blob）', r.url);
+      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 .abysschat/chat/<id>.blob）', r.url);
       if (r.status === 413) return fail('too-large', r.status, '请求体超限', r.url);
       if (r.status === 405 || r.status === 501) return fail('method-unsupported', r.status, '托管不支持 PUT', r.url);
       return fail('http', r.status, 'PUT ' + r.status, r.url);
     }
 
-    // MKCOL is an *optional* DAV fallback, used only after a 409 on a blob
-    // write (contract §6) — the per-session blob collection cannot be
-    // pre-created by the deployment. It is never used for capability probing.
+    // MKCOL is an *optional* DAV fallback, used only *after* a 409 on a write
+    // (contract §6). It is never used for capability probing. Deployments can
+    // still pre-create the collections; this just removes the hard requirement
+    // to pre-create `chat/` (and the per-session blob collection), so a host
+    // that supports MKCOL needs no mkdir at all.
     async function mkcol(rel) {
       try {
         var r = await request('MKCOL', rel, undefined, {});
-        return r.status >= 200 && r.status < 300;
+        // 201 = created, 405 = already exists — both mean the collection is there
+        return (r.status >= 200 && r.status < 300) || r.status === 405;
       } catch (e) { return false; }
+    }
+
+    // Ensure the collection that holds `rel` exists, creating missing ancestors
+    // top-down (RFC 4918: MKCOL cannot create intermediate collections). The
+    // data root itself is the deployment's responsibility — only paths *below*
+    // it are attempted, and the root is never created.
+    async function ensureParent(rel) {
+      var parts = String(rel).split('/');
+      parts.pop();                              // drop the file name
+      if (!parts.length) return true;           // file sits at the data root
+      for (var i = 1; i <= parts.length; i++) {
+        var dir = parts.slice(0, i).join('/');
+        if (!(await mkcol(dir))) return false;
+      }
+      return true;
+    }
+
+    function parentMissingError(err, rel) {
+      var dir = String(rel).replace(/\/[^/]+$/, '');
+      return ContractError('parent-missing', err.status,
+        '无法创建 ' + dir + '/（托管不支持 MKCOL）：请在部署时预建该目录或调大请求体限制', err.url);
+    }
+
+    // JSON writes (index.json / config.json / chat/<id>.json): retry once after
+    // creating the missing parent collection.
+    async function putJsonWithMkcol(rel, data, ifMatch) {
+      try {
+        return await putJson(rel, data, ifMatch);
+      } catch (err) {
+        if (err.kind !== 'parent-missing') throw err;
+        if (!(await ensureParent(rel))) throw parentMissingError(err, rel);
+        return await putJson(rel, data, ifMatch);
+      }
     }
 
     async function putBytes(rel, bytes, mime) {
@@ -494,10 +530,7 @@
         return await putBytesOnce(rel, bytes, mime);
       } catch (err) {
         if (err.kind !== 'parent-missing') throw err;
-        var dir = String(rel).replace(/\/[^/]+$/, '');
-        if (!(await mkcol(dir))) {
-          throw ContractError('parent-missing', err.status, '无法创建 ' + dir + '/（托管不支持 MKCOL）：请在部署时预建该目录或调大请求体限制', err.url);
-        }
+        if (!(await ensureParent(rel))) throw parentMissingError(err, rel);
         return await putBytesOnce(rel, bytes, mime);
       }
     }
@@ -549,7 +582,7 @@
         // measured: rclone WebDAV ignores If-Match, Apache mod_dav enforces it.
         var ifMatch = (useIfMatch && etag && !/^W\//i.test(etag)) ? etag : null;
         try {
-          var res = await putJson(rel, body, ifMatch);
+          var res = await putJsonWithMkcol(rel, body, ifMatch);
           log('attempt ' + attempt + ': PUT ' + rel + ' -> ' + res.status + (ifMatch ? ' (If-Match)' : ''));
         } catch (err) {
           if (err.kind === 'too-large' && hooks.shrink) {
@@ -557,7 +590,7 @@
             var smaller = await hooks.shrink(body);
             if (smaller) {
               try {
-                var res2 = await putJson(rel, smaller, null);
+                var res2 = await putJsonWithMkcol(rel, smaller, null);
                 body = smaller;
                 log('attempt ' + attempt + ': PUT ' + rel + ' -> ' + res2.status + ' (after 413 downgrade)');
               } catch (err2) { lastErr = err2; throw err2; }
@@ -584,7 +617,7 @@
             if (canonical(merge(later.data, body)) === canonical(later.data)) continue;
             body = merge(later.data, body);
             log('settle round ' + (round + 1) + ': change was clobbered by a stale writer, republishing');
-            try { await putJson(rel, body, null); } catch (err) { log('settle publish failed: ' + err.message); }
+            try { await putJsonWithMkcol(rel, body, null); } catch (err) { log('settle publish failed: ' + err.message); }
           }
           return { ok: true, attempts: attempt, data: body };
         }
@@ -634,7 +667,7 @@
         var r = await getJsonRetry(LAYOUT.chatDoc(id));
         return r.ok ? r.data : emptyChat(id);
       },
-      saveConfig: function (cfg) { return putJson(LAYOUT.config, stripApiKey(cfg)); },
+      saveConfig: function (cfg) { return putJsonWithMkcol(LAYOUT.config, stripApiKey(cfg)); },
       mutateIndex: function (mutate) { return saveMerged(LAYOUT.index, mutate, mergeIndex, emptyIndex); },
       mutateChat: function (id, mutate) {
         if (!isValidId(id)) throw ContractError('http', 0, '非法会话 id: ' + String(id), '');

@@ -110,10 +110,10 @@ async function main() {
   await new Promise((r) => setTimeout(r, 300));   // let init() finish its round-trips
 
   section('data root handling');
-  assert('detectDataRoot() points at ./data/ next to index.html', T.detectDataRoot() === 'http://localhost/data', T.detectDataRoot());
-  assert('a manual data root is normalised (trailing slash)', T.normalizeDataRoot('https://h/dir/data/') === 'https://h/dir/data');
-  assert('a legacy custom endpoint is migrated to the data root', T.normalizeDataRoot('https://h/api/v1') === 'https://h/data');
-  assert('an empty value falls back to auto-detection', T.normalizeDataRoot('') === 'http://localhost/data');
+  assert('detectDataRoot() points at ./.abysschat/ next to index.html', T.detectDataRoot() === 'http://localhost/.abysschat', T.detectDataRoot());
+  assert('a manual data root is normalised (trailing slash)', T.normalizeDataRoot('https://h/dir/.abysschat/') === 'https://h/dir/.abysschat');
+  assert('a legacy custom endpoint is migrated to the data root', T.normalizeDataRoot('https://h/api/v1') === 'https://h/.abysschat');
+  assert('an empty value falls back to auto-detection', T.normalizeDataRoot('') === 'http://localhost/.abysschat');
 
   section('the page reads the library through the contract endpoints');
   const paths = srv.pathsUsed();
@@ -166,7 +166,7 @@ async function main() {
   const tokenField = win.document.querySelector('#cfg-server-token');
   assert('the data-root field shows the configured root', urlField.value === T.state.serverURL, urlField.value);
   win.document.querySelector('#btn-detect-url').click();
-  assert('re-detect restores the auto-detected root', win.document.querySelector('#cfg-server-url').value === 'http://localhost/data', win.document.querySelector('#cfg-server-url').value);
+  assert('re-detect restores the auto-detected root', win.document.querySelector('#cfg-server-url').value === 'http://localhost/.abysschat', win.document.querySelector('#cfg-server-url').value);
   assert('re-detect drops the manual-URL flag', T.state.serverManualURL === false, String(T.state.serverManualURL));
   assert('the auth select offers none/bearer/basic', authField && authField.options.length === 3, authField ? String(authField.options.length) : 'missing');
   assert('the auth select shows the current mode', authField.value === 'none', authField.value);
