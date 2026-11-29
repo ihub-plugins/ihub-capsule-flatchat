@@ -18,10 +18,10 @@
 > | 文件 | 作用 |
 > |---|---|
 > | 本文件 `docs/single-html-http-hosting-spec.md` | **托管规范**：软件与托管方之间的通用约定（应用无关） |
-> | `docs/server-http-contract.md` | **资源契约**：`GET`/`PUT` 语义、状态码矩阵、并发算法的完整规范（AbyssChat v1 实例） |
+> | `docs/server-http-contract.md` | **资源契约**：`GET`/`PUT` 语义、状态码矩阵、并发算法的完整规范（FlatChat v1 实例） |
 > | `docs/contract/conformance.js` | **部署验收器**：对任意托管跑一致性检查，要求 0 FAIL |
 > | `docs/contract/contract-merge.js` | 参考适配层（读-合并-写-校验-静默期回填），可直接内联进单 HTML |
-> | `docs/server-mode-network-audit.md` | 网络交互审计：现有软件里哪些调用必须替换（AbyssChat 实例） |
+> | `docs/server-mode-network-audit.md` | 网络交互审计：现有软件里哪些调用必须替换（FlatChat 实例） |
 > | `docs/hosting/` | **托管工具箱**：`deploy.sh`（三步部署）、`host.sh`（起/停 nginx·Apache·Apache+认证·rclone·python）、`smoke.sh`（§8.1 逐项冒烟，打印实测状态码）、`e2e-browser.js`（真浏览器端到端验收）、`stub-model-server.js`（离线跑 E2E 用的假模型端点）、`apache-enum-variants.sh`（附录 A.2 的枚举加固对照实验）。用法见 `docs/hosting/README.md` |
 > | `docs/hosting-verification-report.md` | **验证报告**：§8.2 软件侧验收的真浏览器端到端结果、逐托管实测数据、本轮发现并修掉的客户端缺陷 |
 
@@ -137,8 +137,8 @@ L2/L3 由**软件**规定（写在软件自带的规范文档里）；L1 是为�
 |---|---|---|
 | 入口 | **MUST** 是 `<部署目录>/index.html`，服务器默认首页即可命中 | 不需要任何 rewrite / try_files / 路由规则 |
 | 路由 | **MUST NOT** 依赖 HTML5 history 路由或深链接（`/chat/123` 这种） | 服务器没有 SPA fallback；用 hash 路由（`#/chat/123`）或单页状态 |
-| 静态资源 | 页面内引用自身资源时 **MUST** 用相对路径（`./x.js`），**MUST NOT** 以 `/` 开头 | 允许部署在任意子路径（`/abyss/`、`/apps/foo/`）而不改配置 |
-| 第三方依赖 | **SHOULD** 内联进 `index.html`（CDN 也行，但离线/内网部署会缺资源） | 实测 AbyssChat 有 3 个 CDN 依赖（KaTeX CSS/JS、marked JS，`index.html:349-351`），离线托管必须内联 |
+| 静态资源 | 页面内引用自身资源时 **MUST** 用相对路径（`./x.js`），**MUST NOT** 以 `/` 开头 | 允许部署在任意子路径（`/flatchat/`、`/apps/foo/`）而不改配置 |
+| 第三方依赖 | **SHOULD** 内联进 `index.html`（CDN 也行，但离线/内网部署会缺资源） | 实测 FlatChat 有 3 个 CDN 依赖（KaTeX CSS/JS、marked JS，`index.html:349-351`），离线托管必须内联 |
 | 数据根引用 | **MUST** 用 `new URL('./data/', document.baseURI)` 解析，并保留「手填绝对 URL」的覆盖入口 | 子路径部署、数据放在另一台机器两种情况都能工作 |
 
 ### 2.3 数据根解析与覆盖
@@ -359,7 +359,7 @@ Vary:                          Origin
 
 ### 4.7 并发（多标签 / 多设备）
 
-服务端帮不上忙（§3.3），所以 **MUST** 由客户端算法保证收敛。规范算法（AbyssChat 契约 §9 的量化结论）：
+服务端帮不上忙（§3.3），所以 **MUST** 由客户端算法保证收敛。规范算法（FlatChat 契约 §9 的量化结论）：
 
 ```
 写资源 R，本地意图 want：
@@ -435,7 +435,7 @@ Vary:                          Origin
 <root>/<collection>/<id>.blob/<sha>.ext   ← 可选的大对象外置（内容寻址）
 ```
 
-| AbyssChat v1（参考实例） | 通用角色 | 说明 |
+| FlatChat v1（参考实例） | 通用角色 | 说明 |
 |---|---|---|
 | `index.json` | 清单（`<manifest>`） | 会话索引 + 会话级墓碑；**唯一枚举入口** |
 | `config.json` | 单例配置 | 共享设置；**MUST NOT** 含密钥 |
@@ -476,7 +476,7 @@ Vary:                          Origin
 - 每个条目 **MUST** 有稳定唯一的 `id`，且 **SHOULD** 带 `createdAt` / `updatedAt`（`updatedAt` 是合并仲裁字段）。
 - **MUST** 保留不认识的字段（前向兼容）：只读到的字段原样带回去。
 - **MUST NOT** 存明文密钥、令牌、口令（§6.3）；**SHOULD NOT** 存体积巨大的派生内容（如整段模型思考过程），必要时改存旁路引用。
-- AbyssChat 的具体字段（`sessions[]`/`messages[]`/`images[]`/`files[]`/`config`）见 `docs/server-http-contract.md` §8。
+- FlatChat 的具体字段（`sessions[]`/`messages[]`/`images[]`/`files[]`/`config`）见 `docs/server-http-contract.md` §8。
 
 ### 5.4 规范化序列化与仲裁
 
@@ -523,7 +523,7 @@ L3（字段语义）由软件自己的规范定义；本文只规定**必须有�
 | 方式 | 适用范围 | 实测 |
 |---|---|---|
 | **A. 无认证** | 仅回环 / 可信内网 / Tailscale。**MUST NOT** 暴露公网 | — |
-| **B. HTTP Basic**（htpasswd / WebDAV 内置） | 内网 + **必须** HTTPS（Base64 不是加密） | Apache + `AuthUserFile`：无凭据 → 写方法 `401` + `WWW-Authenticate: Basic realm="AbyssChat data"`；错凭据 → `401`；带凭据 → `201/200`。注意：按附录 A.2 做了枚举加固后，`PROPFIND`/`OPTIONS`/`MKCOL`/`LOCK` 无论有无凭据都是 `403`（授权在认证之前就拒了，实测），这比「认证先于方法」更强。rclone `--user/--pass`：无凭据 → `401` |
+| **B. HTTP Basic**（htpasswd / WebDAV 内置） | 内网 + **必须** HTTPS（Base64 不是加密） | Apache + `AuthUserFile`：无凭据 → 写方法 `401` + `WWW-Authenticate: Basic realm="FlatChat data"`；错凭据 → `401`；带凭据 → `201/200`。注意：按附录 A.2 做了枚举加固后，`PROPFIND`/`OPTIONS`/`MKCOL`/`LOCK` 无论有无凭据都是 `403`（授权在认证之前就拒了，实测），这比「认证先于方法」更强。rclone `--user/--pass`：无凭据 → `401` |
 | **C. Bearer**（反向代理：Traefik / Authelia / nginx `auth_request`） | 推荐（可配 SSO、可审计） | 实测通用 WebDAV/静态服务器都**不认** Bearer，必须前置代理 |
 
 客户端设置项 **SHOULD** 是「认证方式 + 凭据」（无 / Basic / Bearer），而不是写死单一 Token。
@@ -618,7 +618,7 @@ If-Match（陈旧 ETag）                → 412（强制）；但 ETag 是弱�
       → PROPFIND 403、OPTIONS 403、目录 404，PUT 仍 201、DELETE 仍 204（conformance 7/7 不受影响）
 ```
 
-**Apache + Basic + 1 MiB 限**：无凭据/错凭据 → `401` + `WWW-Authenticate: Basic realm="AbyssChat data"`；带凭据 → `201/200`；2 MiB `PUT` → `413`；`OPTIONS`/`PATCH`/`HEAD` 无凭据也 `401`（认证先于方法与授权）。
+**Apache + Basic + 1 MiB 限**：无凭据/错凭据 → `401` + `WWW-Authenticate: Basic realm="FlatChat data"`；带凭据 → `201/200`；2 MiB `PUT` → `413`；`OPTIONS`/`PATCH`/`HEAD` 无凭据也 `401`（认证先于方法与授权）。
 
 **rclone serve webdav 1.74.3**：`PUT` 新建/覆盖都 `201`（体 `Created`）；缺父目录 `409`；`DELETE` `204`→`404`；`POST` → `404`、`PATCH` → `400`；**不校验 `If-Match`**（陈旧/`*` 照样 `201`）；并发 `PUT` 会返回 `423 Locked`（8 次混合读写里 3 次 `err:locked`）；并发读会出现撕裂读（历史实测 919 次读中 23 次空体 + 4 次截断）。
 **枚举面**：`PROPFIND /data/` → `207`，`GET /data/`、`GET /data/chat/` → `200` + HTML 目录索引（**会列出文件名**），越界路径 `PUT` → `409`；加 `--user/--pass` 后：无凭据 `GET /data/` → `401` + `Www-Authenticate: Basic realm=""`，带凭据 `GET`/`PUT` → `200`/`201`（conformance 带认证 7/7）。
@@ -891,9 +891,9 @@ node docs/contract/conformance.js --base "$BASE"
 
 ---
 
-## 附录 B：AbyssChat v1 的落地对应
+## 附录 B：FlatChat v1 的落地对应
 
-| 本规范章节 | AbyssChat v1 的具体化 |
+| 本规范章节 | FlatChat v1 的具体化 |
 |---|---|
 | §2 部署模型 | `index.html` + `data/{index.json,config.json,chat/<id>.json,chat/<id>.blob/…}` |
 | §3 服务器要求 | `docs/server-http-contract.md` §2「服务器要求」 |

@@ -227,7 +227,7 @@ async function main() {
   console.log('app=' + APP_URL + '  model=' + MODEL_URL);
 
   const port = await freePort();
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'abyss-e2e-'));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'flatchat-e2e-'));
   const chrome = spawn(CHROME, [
     '--headless=new',
     '--remote-debugging-port=' + port,
@@ -255,8 +255,8 @@ async function main() {
     tabs.push(tab1);
     await tab1.ready();
     assert('the page was served by the host under test', (await tab1.evaluate('location.origin + location.pathname')) === APP_URL, await tab1.evaluate('location.href'));
-    assert('the app rendered', (await tab1.evaluate('document.title')).includes('Abyss'), await tab1.evaluate('document.title'));
-    assert('the contract store is inlined in the single file', (await tab1.evaluate('typeof window.AbyssServerStore')) === 'object');
+    assert('the app rendered', (await tab1.evaluate('document.title')).includes('FlatChat'), await tab1.evaluate('document.title'));
+    assert('the contract store is inlined in the single file', (await tab1.evaluate('typeof window.FlatChatServerStore')) === 'object');
     assert('the data root auto-detects to the deployment directory', /\/data\/?$/.test(await tab1.evaluate('new URL("./data/", document.baseURI).href')), await tab1.evaluate('new URL("./data/", document.baseURI).href'));
 
     // ---------------------------------------------------------------- step 2
@@ -434,7 +434,7 @@ async function main() {
       await tab1.evaluate('location.reload()');
       await sleep(600);
       await tab1.ready();
-      const persisted = await tab1.evaluate('localStorage.getItem("abyss_serverURL")');
+      const persisted = await tab1.evaluate('localStorage.getItem("flatchat_serverURL")');
       info('persisted data root after reload', persisted);
       assert('a hand-typed data root survives a reload', String(persisted).includes(READONLY_ROOT), String(persisted));
       const afterReload = await tab1.waitFor('(() => { const b = document.querySelector("#storage-badge"); return (/sync-error/.test(b.className) && b.title) ? { cls: b.className, text: b.textContent.trim(), title: b.title } : null; })()', 20000, 'failure still reported after reload');

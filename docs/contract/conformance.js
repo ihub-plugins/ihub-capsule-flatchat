@@ -1,10 +1,10 @@
 /*
- * Server-side conformance checker for the AbyssChat standard GET/PUT contract
+ * Server-side conformance checker for the FlatChat standard GET/PUT contract
  * (docs/server-http-contract.md).
  *
  *   node docs/contract/conformance.js --base http://127.0.0.1:3113/data
  *   node docs/contract/conformance.js --base http://127.0.0.1:3114/data --auth basic:demo:demopass
- *   node docs/contract/conformance.js --base https://box.example.com/abyss/data --stress
+ *   node docs/contract/conformance.js --base https://box.example.com/flatchat/data --stress
  *
  * Checks that a *deployment* (a plain HTTP server with a writable data
  * directory) can host the contract: required behaviours are FAILs, optional
@@ -46,7 +46,7 @@ const PROBE_DEL = 'chat/_contract-probe-del-' + stamp + '.json';
 const PROBE_MISSING_PARENT = 'chat/_contract-probe-' + stamp + '/inside.json';
 
 (async function main() {
-  console.log('# AbyssChat contract conformance check');
+  console.log('# FlatChat contract conformance check');
   console.log('base=' + BASE + '  auth=' + AUTH.type + (STRESS ? '  stress=on' : ''));
 
   group('1. reachability & data root');

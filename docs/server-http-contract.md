@@ -1,4 +1,4 @@
-# 标准 GET/PUT 资源契约与数据模型（AbyssChat 服务器模式 v1）
+# 标准 GET/PUT 资源契约与数据模型（FlatChat 服务器模式 v1）
 
 > 本文件是「接口契约规范章节」：规定单 HTML 软件与**通用 HTTP 服务器**之间的资源契约。
 > 目标：**服务端零自定义代码**——只需一个支持 `GET`/`PUT` 的普通服务器（WebDAV 类文件服务器、带 dav 模块的 nginx/Apache、`rclone serve webdav` 等）+ 预建目录 + 一个 `index.html`。
@@ -94,7 +94,7 @@
 <root>/<collection>/<id>.blob/<sha>.ext ← 可选的大对象外置
 ```
 
-AbyssChat v1 是它的一个实例：集合名 `chat`，清单名 `index`（同根目录）。**规范只约束名字的意义，不约束名字本身**——其它软件可以叫 `notes/`、`bookmarks/`，规则不变。
+FlatChat v1 是它的一个实例：集合名 `chat`，清单名 `index`（同根目录）。**规范只约束名字的意义，不约束名字本身**——其它软件可以叫 `notes/`、`bookmarks/`，规则不变。
 
 ### 3.3 id 与文件名规则
 
@@ -408,7 +408,7 @@ node docs/contract/concurrency-selftest.js --base http://127.0.0.1:3113/data --s
 | 场景 | 说明 | 实测证据 |
 |---|---|---|
 | **A. 无认证** | 仅限回环 / 可信内网 / Tailscale。**MUST NOT** 暴露公网（任何能访问该 URL 的人都能读写全部会话） | — |
-| **B. HTTP Basic**（htpasswd / WebDAV） | `Authorization: Basic base64(user:pass)`。**MUST** 走 HTTPS（Basic 明文 base64） | rclone `--user/--pass`：无凭据 → `401` + `WWW-Authenticate: Basic realm=""`，`PUT` 无凭据 → `401`；Apache Basic：`401` + `WWW-Authenticate: Basic realm="AbyssChat data"` |
+| **B. HTTP Basic**（htpasswd / WebDAV） | `Authorization: Basic base64(user:pass)`。**MUST** 走 HTTPS（Basic 明文 base64） | rclone `--user/--pass`：无凭据 → `401` + `WWW-Authenticate: Basic realm=""`，`PUT` 无凭据 → `401`；Apache Basic：`401` + `WWW-Authenticate: Basic realm="FlatChat data"` |
 | **C. Bearer**（推荐，反向代理） | Traefik / Authelia / nginx `auth_request` 校验 `Authorization: Bearer <token>` | 现实现已支持；被测的通用服务器都不认 Bearer，必须前置代理 |
 
 客户端设置项应为**认证方式 + 凭据**（无 / Bearer / Basic），而不是只写死一个 Token。
@@ -563,7 +563,7 @@ DELETE /data/chat/mprobe01.json   → 404 Not Found     （幂等：客户端视
 ```
 GET /data/index.json                                  → 401 Unauthorized
                                                         Www-Authenticate: Basic realm=""        (rclone)
-                                                        WWW-Authenticate: Basic realm="AbyssChat data"  (Apache)
+                                                        WWW-Authenticate: Basic realm="FlatChat data"  (Apache)
 GET /data/index.json  -u demo:demopass                → 200 OK
 PUT /data/chat/…                                      → 401 Unauthorized   （无凭据）
 PUT /data/chat/…  -u demo:demopass                    → 201 Created

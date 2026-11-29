@@ -56,7 +56,7 @@
     Dav On 只留在 /data/ 后：同一请求 → 405，未产生文件
 
 ### Apache + Basic（htpasswd，端口 3115）
-    GET /data/index.json（无凭据）      → 401 + WWW-Authenticate: Basic realm="AbyssChat data"
+    GET /data/index.json（无凭据）      → 401 + WWW-Authenticate: Basic realm="FlatChat data"
     PUT（无凭据）                       → 401；错凭据 → 401；带凭据 → 201
     GET（带凭据）                       → 200；PUT 2 MiB（LimitRequestBody 1MiB）→ 413
     OPTIONS / PATCH / HEAD（无凭据）     → 401（认证先于方法与授权）

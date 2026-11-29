@@ -80,7 +80,7 @@ function createMockServer(opts = {}) {
     if (hooks.forcedStatus && hooks.forcedCount > 0) {
       hooks.forcedCount -= 1;
       const st = hooks.forcedStatus;
-      if (st === 401) return send(401, 'Unauthorized', { 'WWW-Authenticate': 'Basic realm="AbyssChat data"' });
+      if (st === 401) return send(401, 'Unauthorized', { 'WWW-Authenticate': 'Basic realm="FlatChat data"' });
       return send(st, 'forced ' + st);
     }
 
@@ -88,7 +88,7 @@ function createMockServer(opts = {}) {
 
     if (req.method === 'OPTIONS') return send(204);
     if (req.method === 'MKCOL') {
-      if (!authOk(req)) return send(401, 'Unauthorized', { 'WWW-Authenticate': 'Basic realm="AbyssChat data"' });
+      if (!authOk(req)) return send(401, 'Unauthorized', { 'WWW-Authenticate': 'Basic realm="FlatChat data"' });
       if (hooks.noMkcol && hooks.noMkcol()) return send(501, 'Not Implemented');
       if (dirs.has(path)) return send(405, 'Method Not Allowed');
       dirs.add(path);
@@ -98,7 +98,7 @@ function createMockServer(opts = {}) {
       return send(405, 'Method Not Allowed', { Allow: 'GET, HEAD, PUT, DELETE, OPTIONS, MKCOL' });
     }
 
-    if (!authOk(req)) return send(401, 'Unauthorized', { 'WWW-Authenticate': 'Basic realm="AbyssChat data"' });
+    if (!authOk(req)) return send(401, 'Unauthorized', { 'WWW-Authenticate': 'Basic realm="FlatChat data"' });
 
     const rel = path.slice(root.length).replace(/^\//, '');
 

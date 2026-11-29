@@ -1,4 +1,4 @@
-# AbyssChat
+# FlatChat
 
 一个单 HTML 文件的 AI 聊天客户端，支持 Ollama 和 OpenAI 兼容 API，提供四种数据存储模式。
 
@@ -62,23 +62,23 @@ open index.html
 ```
 
 客户端按 `./data/` 相对 `index.html` 自动推导数据根；部署路径不标准时，可在设置里手动
-填写完整地址（例如 `https://example.com/abyss/data`）。设置页的「数据根地址」支持
+填写完整地址（例如 `https://example.com/flatchat/data`）。设置页的「数据根地址」支持
 「自动检测」按钮回到默认值。
 
 ### 部署示例
 
 ```bash
 # 以 rclone 的 WebDAV 模式承载（本仓库实测通过的通用服务器之一）
-mkdir -p /srv/abyss/data/chat
-cp index.html /srv/abyss/
-rclone serve webdav /srv/abyss --addr :8080
+mkdir -p /srv/flatchat/data/chat
+cp index.html /srv/flatchat/
+rclone serve webdav /srv/flatchat --addr :8080
 # 浏览器打开 http://localhost:8080/index.html
 ```
 
 ```bash
 # 或 Apache mod_dav（需 Dav On，并预先建好目录）
-cp index.html /var/www/abyss/
-# 把 /var/www/abyss 设为 Dav On，然后访问 http://host/abyss/index.html
+cp index.html /var/www/flatchat/
+# 把 /var/www/flatchat 设为 Dav On，然后访问 http://host/flatchat/index.html
 ```
 
 > 只读静态托管（`PUT` 返回 `501`）**不能**承载服务器模式，此时会明确报错而不是静默失败。

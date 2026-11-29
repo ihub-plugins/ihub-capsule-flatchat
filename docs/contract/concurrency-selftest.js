@@ -1,5 +1,5 @@
 /*
- * Real-server concurrency demonstration for the AbyssChat standard GET/PUT
+ * Real-server concurrency demonstration for the FlatChat standard GET/PUT
  * contract. Runs against any PUT-capable HTTP server (WebDAV file server,
  * rclone serve webdav, Apache mod_dav, ...) — no custom backend code.
  *

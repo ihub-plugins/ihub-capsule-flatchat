@@ -1,6 +1,6 @@
 /*
  * Conformance tests for docs/contract/contract-merge.js — the reference
- * implementation of the AbyssChat standard GET/PUT contract.
+ * implementation of the FlatChat standard GET/PUT contract.
  *
  *   node docs/contract/test-merge.js                  # run the suite
  *   node docs/contract/test-merge.js --emit-vectors docs/contract/merge-vectors.json

@@ -1,9 +1,9 @@
 /*
- * AbyssChat standard GET/PUT contract — reference merge + write algorithm.
+ * FlatChat standard GET/PUT contract — reference merge + write algorithm.
  *
  * Companion to docs/server-http-contract.md. No third-party dependencies.
  * Works both as a Node CommonJS module (require) and as a plain browser
- * <script> (attaches window.AbyssContractMerge), so the client in index.html
+ * <script> (attaches window.FlatChatContractMerge), so the client in index.html
  * can inline it verbatim.
  *
  * Everything here is deliberately server-agnostic: it only uses GET/PUT
@@ -14,7 +14,7 @@
   'use strict';
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  if (typeof window !== 'undefined') window.AbyssContractMerge = api;
+  if (typeof window !== 'undefined') window.FlatChatContractMerge = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 

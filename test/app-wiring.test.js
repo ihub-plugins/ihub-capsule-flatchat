@@ -78,17 +78,17 @@ async function main() {
       window.fetch = (url, init) => fetch(url, init);
       if (typeof window.TextEncoder !== 'function') window.TextEncoder = TextEncoder;
       if (typeof window.requestAnimationFrame !== 'function') window.requestAnimationFrame = (cb) => setTimeout(cb, 0);
-      window.localStorage.setItem('abyss_storageMode', JSON.stringify('server'));
-      window.localStorage.setItem('abyss_serverURL', JSON.stringify(baseURL));
-      window.localStorage.setItem('abyss_serverManualURL', JSON.stringify(true));
-      window.localStorage.setItem('abyss_serverAuthType', JSON.stringify('none'));
-      window.localStorage.setItem('abyss_lang', 'zh-CN');
+      window.localStorage.setItem('flatchat_storageMode', JSON.stringify('server'));
+      window.localStorage.setItem('flatchat_serverURL', JSON.stringify(baseURL));
+      window.localStorage.setItem('flatchat_serverManualURL', JSON.stringify(true));
+      window.localStorage.setItem('flatchat_serverAuthType', JSON.stringify('none'));
+      window.localStorage.setItem('flatchat_lang', 'zh-CN');
     }
   });
   const win = dom.window;
   win.marked = marked;
 
-  assert('the inlined store is available to the page', typeof win.AbyssServerStore === 'object' && typeof win.AbyssServerStore.createServerIO === 'function');
+  assert('the inlined store is available to the page', typeof win.FlatChatServerStore === 'object' && typeof win.FlatChatServerStore.createServerIO === 'function');
 
   // Re-evaluate the app body so its internals are reachable from the test
   // (same technique as test.js); this is the code that ships.
@@ -110,10 +110,10 @@ async function main() {
   await new Promise((r) => setTimeout(r, 300));   // let init() finish its round-trips
 
   section('data root handling');
-  assert('detectDataRoot() points at ./.abysschat/ next to index.html', T.detectDataRoot() === 'http://localhost/.abysschat', T.detectDataRoot());
-  assert('a manual data root is normalised (trailing slash)', T.normalizeDataRoot('https://h/dir/.abysschat/') === 'https://h/dir/.abysschat');
-  assert('a legacy custom endpoint is migrated to the data root', T.normalizeDataRoot('https://h/api/v1') === 'https://h/.abysschat');
-  assert('an empty value falls back to auto-detection', T.normalizeDataRoot('') === 'http://localhost/.abysschat');
+  assert('detectDataRoot() points at ./.flatchat/ next to index.html', T.detectDataRoot() === 'http://localhost/.flatchat', T.detectDataRoot());
+  assert('a manual data root is normalised (trailing slash)', T.normalizeDataRoot('https://h/dir/.flatchat/') === 'https://h/dir/.flatchat');
+  assert('a legacy custom endpoint is migrated to the data root', T.normalizeDataRoot('https://h/api/v1') === 'https://h/.flatchat');
+  assert('an empty value falls back to auto-detection', T.normalizeDataRoot('') === 'http://localhost/.flatchat');
 
   section('the page reads the library through the contract endpoints');
   const paths = srv.pathsUsed();
@@ -166,7 +166,7 @@ async function main() {
   const tokenField = win.document.querySelector('#cfg-server-token');
   assert('the data-root field shows the configured root', urlField.value === T.state.serverURL, urlField.value);
   win.document.querySelector('#btn-detect-url').click();
-  assert('re-detect restores the auto-detected root', win.document.querySelector('#cfg-server-url').value === 'http://localhost/.abysschat', win.document.querySelector('#cfg-server-url').value);
+  assert('re-detect restores the auto-detected root', win.document.querySelector('#cfg-server-url').value === 'http://localhost/.flatchat', win.document.querySelector('#cfg-server-url').value);
   assert('re-detect drops the manual-URL flag', T.state.serverManualURL === false, String(T.state.serverManualURL));
   assert('the auth select offers none/bearer/basic', authField && authField.options.length === 3, authField ? String(authField.options.length) : 'missing');
   assert('the auth select shows the current mode', authField.value === 'none', authField.value);
@@ -179,12 +179,12 @@ async function main() {
   section('local and offline modes are untouched');
   T.state.storageMode = 'cache';
   await T.IO.saveSessions([{ id: 'local1', title: '本地', createdAt: 1, updatedAt: 1 }]);
-  assert('cache mode persists to localStorage', (JSON.parse(win.localStorage.getItem('abyss_sessions')) || []).some((s) => s.id === 'local1'));
+  assert('cache mode persists to localStorage', (JSON.parse(win.localStorage.getItem('flatchat_sessions')) || []).some((s) => s.id === 'local1'));
   assert('cache mode needs no server', srv.requests.filter((r) => r.method === 'PUT').every((r) => r.path !== '/data/chat/local1.json'));
   T.state.storageMode = 'privacy';
-  const snapshot = win.localStorage.getItem('abyss_sessions');
+  const snapshot = win.localStorage.getItem('flatchat_sessions');
   await T.IO.saveSessions([{ id: 'ghost', title: 'x', createdAt: 2, updatedAt: 2 }]);
-  assert('privacy mode writes nothing anywhere', win.localStorage.getItem('abyss_sessions') === snapshot);
+  assert('privacy mode writes nothing anywhere', win.localStorage.getItem('flatchat_sessions') === snapshot);
   assert('privacy mode reads a fresh empty library', (await T.IO.loadSessions()).length === 0);
 
   await srv.stop();

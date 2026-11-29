@@ -1,5 +1,5 @@
 /*
- * AbyssChat server-mode storage core — standard GET/PUT resource contract (v1).
+ * FlatChat server-mode storage core — standard GET/PUT resource contract (v1).
  *
  * This is the single source of truth for the client's server-mode transport
  * layer. It is inlined verbatim into index.html between the
@@ -8,7 +8,7 @@
  * under test is literally the code that ships.
  *
  * Zero dependencies; works as a Node CommonJS module and as a plain browser
- * <script> (attaches `window.AbyssServerStore`).
+ * <script> (attaches `window.FlatChatServerStore`).
  *
  * Contract: docs/server-http-contract.md
  *   - resources: <root>/index.json, <root>/config.json, <root>/chat/<id>.json,
@@ -21,7 +21,7 @@
   'use strict';
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  if (typeof window !== 'undefined') window.AbyssServerStore = api;
+  if (typeof window !== 'undefined') window.FlatChatServerStore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
@@ -461,7 +461,7 @@
       var r = await request('PUT', rel, JSON.stringify(data), h, JSON_CONTENT_TYPE);
       if (r.status === 200 || r.status === 201 || r.status === 204) return { ok: true, status: r.status };
       if (r.status === 401 || r.status === 403) return fail('auth', r.status, '认证失败（写入被拒）', r.url);
-      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 .abysschat/chat）', r.url);
+      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 .flatchat/chat）', r.url);
       if (r.status === 412) return fail('precondition', r.status, '前置条件失败（资源已被他人修改）', r.url);
       if (r.status === 413) return fail('too-large', r.status, '请求体超限', r.url);
       if (r.status === 423) return fail('locked', r.status, '资源被锁定（并发写），可退避重试', r.url);
@@ -473,7 +473,7 @@
       var r = await request('PUT', rel, bytes, {}, mime || 'application/octet-stream');
       if (r.status === 200 || r.status === 201 || r.status === 204) return { ok: true, status: r.status };
       if (r.status === 401 || r.status === 403) return fail('auth', r.status, '认证失败（写入被拒）', r.url);
-      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 .abysschat/chat/<id>.blob）', r.url);
+      if (r.status === 409) return fail('parent-missing', r.status, '父目录不存在（部署未预建 .flatchat/chat/<id>.blob）', r.url);
       if (r.status === 413) return fail('too-large', r.status, '请求体超限', r.url);
       if (r.status === 405 || r.status === 501) return fail('method-unsupported', r.status, '托管不支持 PUT', r.url);
       return fail('http', r.status, 'PUT ' + r.status, r.url);

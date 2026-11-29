@@ -1,4 +1,4 @@
-# AbyssChat 服务器模式网络交互审计
+# FlatChat 服务器模式网络交互审计
 
 审计对象：`index.html`（单文件客户端，2372 行）+ `server/index.js`（Express 参考服务器，118 行）
 审计分支：`wt/t_d124463c`（基线 `a16d88e`）
@@ -186,7 +186,7 @@ body    : JSON.stringify(body)                    // 仅 PUT
 | 攻击 | 实测结果 |
 |---|---|
 | `PUT /api/v1/sessions/..%2F..%2Fowned/messages` | **200**，目录外写出 `server/owned.json`（已清理）→ **任意 `.json` 文件写入（限于 `server/` 子树）** |
-| `GET /api/v1/sessions/..%2Fconfig/messages` | 200 `{"messages":[]}` → 读到 `abysschat-data/config.json` 但只暴露 `.messages` 字段（信息泄露有限，但说明路径未校验） |
+| `GET /api/v1/sessions/..%2Fconfig/messages` | 200 `{"messages":[]}` → 读到 `flatchat-data/config.json` 但只暴露 `.messages` 字段（信息泄露有限，但说明路径未校验） |
 
 ### 7.3 “一般 HTTP 服务器默认支持”这一前提的实测反例
 
@@ -211,7 +211,7 @@ body    : JSON.stringify(body)                    // 仅 PUT
 
 ### 7.5 认证与安全边界
 
-- 现状：客户端发 `Authorization: Bearer <token>`（`index.html:828`），token 存在 localStorage（`:1797`，`abyss_serverToken` 明文）。参考服务器做**全等字符串比较**（`server/index.js:25`，非恒定时间，且 token 为空即完全不鉴权）。
+- 现状：客户端发 `Authorization: Bearer <token>`（`index.html:828`），token 存在 localStorage（`:1797`，`flatchat_serverToken` 明文）。参考服务器做**全等字符串比较**（`server/index.js:25`，非恒定时间，且 token 为空即完全不鉴权）。
 - 静态/WebDAV 服务器普遍用 **Basic/Digest**（htpasswd），不认 `Bearer`。要么客户端支持可配置的认证方案，要么前置反向代理（Traefik/Authelia 之类）来认 `Bearer` —— 后者正是这套自托管栈已有的能力。
 - CORS：当前全开 `*` 且允许 `Authorization` 头。**同源托管时不需要 CORS**，反而更安全；若坚持跨源（页面在一处、数据在 WebDAV 另一处），`Access-Control-Allow-Origin: *` 与 `Authorization` 头在浏览器里不能共存（需要具体 Origin 回显 + `Vary: Origin`）。
 - `config.json` 里含 **`apiKey` 明文**（`:1772-1783`）；建议标准契约里把 `apiKey` 排除在远端配置之外（只存本地）。WebDAV Basic 走明文 HTTP 等于泄露口令，必须 HTTPS。
@@ -436,7 +436,7 @@ python3 -m http.server 3112 --bind 127.0.0.1
 curl -i -X PUT http://127.0.0.1:3112/data/config.json -H 'Content-Type: application/json' --data '{}'
 
 # 通用 WebDAV（正例，零自定义代码）
-rclone serve webdav /tmp/abyss-dav --addr 127.0.0.1:3113 --config /dev/null
+rclone serve webdav /tmp/flatchat-dav --addr 127.0.0.1:3113 --config /dev/null
 curl -i -X PUT http://127.0.0.1:3113/config.json -H 'Content-Type: application/json' --data '{}'
 curl -i -X MKCOL http://127.0.0.1:3113/data
 curl -i -X PUT http://127.0.0.1:3113/data/sessions/missing-parent.json -H 'Content-Type: application/json' --data '{}'   # → 409

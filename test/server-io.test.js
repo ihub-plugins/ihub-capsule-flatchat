@@ -255,7 +255,7 @@ async function main() {
   if (!hasRclone) {
     skip('rclone end-to-end', 'rclone binary not on PATH');
   } else {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'abyss-rclone-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flatchat-rclone-'));
     fs.mkdirSync(path.join(dir, 'data', 'chat'), { recursive: true });
     const port = await freePort();
     const proc = spawn('rclone', ['serve', 'webdav', dir, '--addr', `127.0.0.1:${port}`, '--config', '/dev/null', '--log-level', 'ERROR'], { stdio: ['ignore', 'pipe', 'pipe'] });

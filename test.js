@@ -38,7 +38,7 @@ const scriptBody = scriptMatch[1];
 try {
   // The suite asserts the zh-CN UI strings; jsdom reports navigator.language
   // as en-US, so pin the language before the body is evaluated.
-  win.localStorage.setItem('abyss_lang', 'zh-CN');
+  win.localStorage.setItem('flatchat_lang', 'zh-CN');
   const testPatch = `
     window.__test = {};
     (function() {

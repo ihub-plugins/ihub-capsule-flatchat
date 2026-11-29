@@ -1,6 +1,6 @@
 # 通用 HTTP 托管：端到端验证报告
 
-> 验证对象：`index.html`（单文件 AbyssChat 客户端）+ `docs/single-html-http-hosting-spec.md` 附录 A 的四类托管配置
+> 验证对象：`index.html`（单文件 FlatChat 客户端）+ `docs/single-html-http-hosting-spec.md` 附录 A 的四类托管配置
 > 验证日期：2026-09-23（CST）｜主机：macOS 27.0 / Apple Silicon（Homebrew）
 > 相关文件：[`docs/single-html-http-hosting-spec.md`](single-html-http-hosting-spec.md)（规范）、[`docs/server-http-contract.md`](server-http-contract.md)（资源契约）、[`docs/hosting/`](hosting/)（可执行工具箱）
 
@@ -87,7 +87,7 @@ Apache + Basic 的认证/加固矩阵（curl 实测，`-u demo:<口令>`）：
 `node docs/hosting/e2e-browser.js`（nginx 上；Apache/rclone 上跑同一脚本的核心 30 项）。
 
 **1) 页面从托管起来、契约存储在单文件里**
-- 页面确实由被测托管提供；应用渲染出 `AbyssChat`；契约存储内联在单文件里；数据根自动探测到部署目录（`http://127.0.0.1:3116/data/`）。
+- 页面确实由被测托管提供；应用渲染出 `FlatChat`；契约存储内联在单文件里；数据根自动探测到部署目录（`http://127.0.0.1:3116/data/`）。
 
 **2) 通过设置面板配置服务器模式（不碰任何内部接口）**
 - 设置面板自动填出部署数据根；角标切到「服务器模式」；保存后 `<root>/index.json` 真的出现（`schemaVersion:1, sessions:0, deleted:0`）；`config.json` 写入成功；**`config.json` 里没有 API Key**（字段只有 `apiFormat/endpoint/model/systemPrompt/temperature/maxTokens/generateTitle/ollamaEndpoint/openaiEndpoint`）。

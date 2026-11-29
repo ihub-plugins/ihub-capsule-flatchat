@@ -1,5 +1,5 @@
 {
-  "name": "abysschat",
+  "name": "flatchat",
   "version": "1.0.0",
   "description": "Single-file AI chat client (Ollama / OpenAI-compatible) with privacy, cache, workspace and generic-HTTP-server storage modes.",
   "main": "index.html",
