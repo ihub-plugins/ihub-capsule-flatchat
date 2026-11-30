@@ -275,6 +275,7 @@ input,textarea,select{font-family:inherit}
 /* Modal */
 .modal-overlay{position:fixed;inset:0;background:var(--overlay-bg);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s}
 .modal-overlay.show{opacity:1;pointer-events:auto}
+.modal:focus{outline:none}
 .modal{background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:8px;padding:0;width:90%;max-width:560px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden}
 .modal-header{padding:20px 24px 0;display:flex;align-items:center;justify-content:space-between}
 .modal-header h3{font-size:18px;font-weight:600}
@@ -454,10 +455,10 @@ input,textarea,select{font-family:inherit}
 </div>
 
 <!-- Settings Modal -->
-<div id="settings-modal" class="modal-overlay">
-  <div class="modal">
+<div id="settings-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal" tabindex="-1">
     <div class="modal-header">
-      <h3 data-i18n="settingsTitle">设置</h3>
+      <h3 id="settings-title" data-i18n="settingsTitle">设置</h3>
       <button class="modal-close" id="settings-close">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
@@ -2701,7 +2702,22 @@ function openSettings() {
   updateStorageActions();
 
   $$('.settings-tab')[0].click();
+  settingsReturnFocus = document.activeElement;
+  $('#app').inert = true;   // modal: nothing behind the dialog is reachable
   $('#settings-modal').classList.add('show');
+  $('#settings-modal .modal').focus();
+}
+
+// Settings is a true modal: only ✕ / Cancel / Save / Esc dismiss it. Clicking the
+// backdrop must not close it, otherwise a stray click discards unsaved edits.
+let settingsReturnFocus = null;
+function closeSettings() {
+  const modal = $('#settings-modal');
+  if (!modal.classList.contains('show')) return;
+  modal.classList.remove('show');
+  $('#app').inert = false;
+  if (settingsReturnFocus && settingsReturnFocus.isConnected && settingsReturnFocus.focus) settingsReturnFocus.focus();
+  settingsReturnFocus = null;
 }
 
 function updateServerCredLabel() {
@@ -2961,7 +2977,10 @@ $$('.storage-option').forEach(opt => {
   };
 });
 
-$('#settings-close').onclick = $('#settings-cancel').onclick = () => $('#settings-modal').classList.remove('show');
+$('#settings-close').onclick = $('#settings-cancel').onclick = closeSettings;
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('#settings-modal').classList.contains('show')) { e.preventDefault(); closeSettings(); }
+});
 $('#settings-save').onclick = async () => {
   const newEndpoint = $('#cfg-endpoint').value.trim();
   state.config = {
@@ -3024,11 +3043,14 @@ $('#settings-save').onclick = async () => {
   }
   updateModelDisplay();
   updateStorageBadge();
-  $('#settings-modal').classList.remove('show');
+  closeSettings();
   toast(T('settingsSaved'), 'success');
 };
 
-$$('.modal-overlay').forEach(el => { el.addEventListener('click', (e) => { if (e.target === el) el.classList.remove('show'); }); });
+$$('.modal-overlay').forEach(el => {
+  if (el.id === 'settings-modal') return;   // modal: backdrop clicks do not dismiss
+  el.addEventListener('click', (e) => { if (e.target === el) el.classList.remove('show'); });
+});
 topbarModel.onclick = (e) => { e.stopPropagation(); modelDropdown.classList.toggle('show'); };
 document.addEventListener('click', () => modelDropdown.classList.remove('show'));
 
