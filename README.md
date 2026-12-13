@@ -126,3 +126,8 @@ npm run check:inline # 校验 index.html 内联副本与 src/server-store.js 一
 - [marked](https://marked.js.org/) — Markdown 解析
 - [KaTeX](https://katex.org/) — LaTeX 渲染
 - 服务器模式：任何支持 `GET` / `PUT` 的通用 HTTP 文件服务器（无专属服务端代码）
+
+## 许可
+
+MIT —— 版权归 [Ink & Coin Studio](https://inkandcoin.com) 所有，详见 `LICENSE`。
+

@@ -3,7 +3,7 @@
 - 日期：2026-09-23（CST）· 主机：macOS 27.0（Apple Silicon / Homebrew）
 - 工具版本：nginx 1.31.6（--with-http_dav_module）/ Apache httpd 2.4.67 + mod_dav / rclone v1.74.3 /
   wsgidav 4.3.5（venv + cheroot）/ python 3.9.6 / node v22.23.2 / curl 8.7.1
-- 被测目录（临时）：/Users/yifeitao/.hermes/cache/scratch/hosting-spec/{nginx-root,apache-root,
+- 被测目录（临时）：$SCRATCH/hosting-spec/{nginx-root,apache-root,
   apache-auth-root,apache-lockdown-root,rclone-root,wsgidav-root,smoke-app}
 - 交付文档：docs/single-html-http-hosting-spec.md（本记录的结论都写进了 §7 与附录 C）
 

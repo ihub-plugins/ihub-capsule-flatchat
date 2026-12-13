@@ -11,9 +11,21 @@
     "build:inline": "node scripts/inline-store.js",
     "check:inline": "node scripts/inline-store.js --check"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "ai",
+    "chat",
+    "single-file",
+    "ollama",
+    "openai",
+    "local-first"
+  ],
+  "author": "Ink & Coin Studio",
+  "license": "MIT",
+  "homepage": "https://inkandcoin.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ihub-plugins/ihub-capsule-flatchat.git"
+  },
   "type": "commonjs",
   "devDependencies": {
     "jsdom": "^29.1.1",
